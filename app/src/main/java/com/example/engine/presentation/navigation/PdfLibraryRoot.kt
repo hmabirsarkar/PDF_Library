@@ -1,0 +1,662 @@
+package com.example.presentation.navigation
+
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.FolderCopy
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.example.R
+import com.example.domain.model.UpdateState
+import com.example.presentation.screens.CloudScreen
+import com.example.presentation.screens.ForceUpdateDialog
+import com.example.presentation.screens.HomeScreen
+import com.example.presentation.screens.LibraryScreen
+import com.example.presentation.screens.LockScreen
+import com.example.presentation.screens.NotesBookmarksScreen
+import com.example.presentation.screens.OnboardingScreen
+import com.example.presentation.screens.ReaderScreen
+import com.example.presentation.screens.SecureFolderScreen
+import com.example.presentation.screens.SettingsScreen
+import com.example.presentation.screens.ToolsScreen
+import com.example.presentation.screens.TrashScreen
+import com.example.presentation.viewmodel.CloudEvent
+import com.example.presentation.viewmodel.CloudViewModel
+import com.example.presentation.viewmodel.HomeEvent
+import com.example.presentation.viewmodel.HomeViewModel
+import com.example.presentation.viewmodel.LibraryEvent
+import com.example.presentation.viewmodel.LibraryViewModel
+import com.example.presentation.viewmodel.LockEvent
+import com.example.presentation.viewmodel.LockViewModel
+import com.example.presentation.viewmodel.MainEvent
+import com.example.presentation.viewmodel.MainUiState
+import com.example.presentation.viewmodel.MainViewModel
+import com.example.presentation.viewmodel.NotesBookmarksViewModel
+import com.example.presentation.viewmodel.ReaderEvent
+import com.example.presentation.viewmodel.ReaderViewModel
+import com.example.presentation.viewmodel.SecureFolderEvent
+import com.example.presentation.viewmodel.SecureFolderViewModel
+import com.example.presentation.viewmodel.SettingsEvent
+import com.example.presentation.viewmodel.SettingsViewModel
+import com.example.presentation.viewmodel.TrashEvent
+import com.example.presentation.viewmodel.TrashViewModel
+import kotlinx.coroutines.launch
+
+private data class TopLevelDestination(
+    val route: NavRoute,
+    val labelRes: Int,
+    val icon: ImageVector,
+    val tag: String
+)
+
+/**
+ * Root navigation shell hosting adaptive NavigationBar / NavigationRail, SAF import launchers,
+ * Drive OAuth consent launcher, and App Lock gate.
+ */
+@Composable
+fun PdfLibraryRoot(
+    mainViewModel: MainViewModel,
+    mainUiState: MainUiState
+) {
+    val context = LocalContext.current
+    val activity = context as? Activity
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+
+    val driveConsentLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (activity != null) {
+            mainViewModel.onDriveConsentResult(activity, result.data)
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Crossfade(
+            targetState = mainUiState.isSettingsLoaded,
+            animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+            label = "app_launch_crossfade"
+        ) { isLoaded ->
+            if (!isLoaded) {
+                LaunchSplashOverlay()
+            } else {
+                val navController = rememberNavController()
+                val startDestination = remember {
+                    if (mainUiState.settings.onboardingCompleted) {
+                        NavRoute.Home
+                    } else {
+                        NavRoute.Onboarding
+                    }
+                }
+
+                LaunchedEffect(Unit) {
+                    mainViewModel.events.collect { event ->
+                        when (event) {
+                            is MainEvent.RequestDriveConsent -> driveConsentLauncher.launch(event.intentSenderRequest)
+                            is MainEvent.OpenImportedPdf -> navController.navigate(NavRoute.Reader(event.fileId))
+                            is MainEvent.ShowMessage -> snackbarHostState.showSnackbar(event.message)
+                        }
+                    }
+                }
+
+                val topDestinations = listOf(
+                    TopLevelDestination(NavRoute.Home, R.string.nav_home, Icons.Filled.Home, "nav_home"),
+                    TopLevelDestination(NavRoute.Library, R.string.nav_library, Icons.Filled.FolderCopy, "nav_library"),
+                    TopLevelDestination(NavRoute.Cloud, R.string.nav_cloud, Icons.Filled.Cloud, "nav_cloud"),
+                    TopLevelDestination(NavRoute.Tools, R.string.nav_tools, Icons.Filled.Build, "nav_tools"),
+                    TopLevelDestination(NavRoute.Settings, R.string.nav_settings, Icons.Filled.Settings, "nav_settings")
+                )
+
+                val navBackStackEntry by navController.currentBackStackEntryAsState()
+                val currentDest = navBackStackEntry?.destination
+                val showBottomChrome = currentDest != null && topDestinations.any { dest ->
+                    currentDest.hasRoute(dest.route::class)
+                }
+
+                LaunchedEffect(mainUiState.settings.onboardingCompleted, currentDest) {
+                    if (mainUiState.settings.onboardingCompleted &&
+                        currentDest?.hasRoute(NavRoute.Onboarding::class) == true
+                    ) {
+                        navController.navigate(NavRoute.Home) {
+                            popUpTo(NavRoute.Onboarding) { inclusive = true }
+                        }
+                    }
+                }
+
+                val navigateToTopDestination: (NavRoute) -> Unit = { destRoute ->
+                    if (destRoute == NavRoute.Home) {
+                        navController.navigate(NavRoute.Home) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                inclusive = false
+                            }
+                            launchSingleTop = true
+                        }
+                    } else {
+                        navController.navigate(destRoute) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
+                }
+
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val useNavRail = maxWidth >= 600.dp
+
+                    Scaffold(
+                        snackbarHost = { SnackbarHost(snackbarHostState) },
+                        bottomBar = {
+                            if (showBottomChrome && !useNavRail) {
+                                NavigationBar {
+                                    topDestinations.forEach { dest ->
+                                        val selected = currentDest?.hasRoute(dest.route::class) == true
+                                        NavigationBarItem(
+                                            selected = selected,
+                                            onClick = { navigateToTopDestination(dest.route) },
+                                            icon = { Icon(dest.icon, contentDescription = null) },
+                                            label = { Text(stringResource(dest.labelRes), maxLines = 1) },
+                                            modifier = Modifier.testTag(dest.tag)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    ) { innerPadding ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(innerPadding)
+                        ) {
+                            if (showBottomChrome && useNavRail) {
+                                NavigationRail {
+                                    topDestinations.forEach { dest ->
+                                        val selected = currentDest?.hasRoute(dest.route::class) == true
+                                        NavigationRailItem(
+                                            selected = selected,
+                                            onClick = { navigateToTopDestination(dest.route) },
+                                            icon = { Icon(dest.icon, contentDescription = null) },
+                                            label = { Text(stringResource(dest.labelRes), maxLines = 1) },
+                                            modifier = Modifier.testTag(dest.tag)
+                                        )
+                                    }
+                                }
+                            }
+
+                            NavHost(
+                                navController = navController,
+                                startDestination = startDestination,
+                                modifier = Modifier.weight(1f),
+                                enterTransition = {
+                                    fadeIn(animationSpec = tween(220)) + slideInHorizontally(
+                                        initialOffsetX = { it / 16 },
+                                        animationSpec = tween(220, easing = FastOutSlowInEasing)
+                                    )
+                                },
+                                exitTransition = {
+                                    fadeOut(animationSpec = tween(180)) + slideOutHorizontally(
+                                        targetOffsetX = { -it / 16 },
+                                        animationSpec = tween(180, easing = FastOutSlowInEasing)
+                                    )
+                                },
+                                popEnterTransition = {
+                                    fadeIn(animationSpec = tween(220)) + slideInHorizontally(
+                                        initialOffsetX = { -it / 16 },
+                                        animationSpec = tween(220, easing = FastOutSlowInEasing)
+                                    )
+                                },
+                                popExitTransition = {
+                                    fadeOut(animationSpec = tween(180)) + slideOutHorizontally(
+                                        targetOffsetX = { it / 16 },
+                                        animationSpec = tween(180, easing = FastOutSlowInEasing)
+                                    )
+                                }
+                            ) {
+                    composable<NavRoute.Onboarding> {
+                        OnboardingScreen(
+                            isSigningIn = mainUiState.isSigningIn,
+                            onGetStarted = {
+                                mainViewModel.completeOnboarding()
+                                navController.navigate(NavRoute.Home) {
+                                    popUpTo(NavRoute.Onboarding) { inclusive = true }
+                                }
+                            },
+                            onSignInClick = {
+                                if (activity != null) {
+                                    mainViewModel.startGoogleSignIn(activity)
+                                }
+                            }
+                        )
+                    }
+
+                    composable<NavRoute.Home> {
+                        val vm: HomeViewModel = hiltViewModel()
+                        val state by vm.uiState.collectAsStateWithLifecycle()
+                        val importLauncher = rememberLauncherForActivityResult(
+                            ActivityResultContracts.OpenDocument()
+                        ) { uri ->
+                            uri?.let { vm.importPdf(it.toString()) }
+                        }
+
+                        LaunchedEffect(Unit) {
+                            vm.events.collect { ev ->
+                                when (ev) {
+                                    is HomeEvent.OpenPdf -> navController.navigate(NavRoute.Reader(ev.fileId))
+                                    is HomeEvent.ShowMessage -> snackbarHostState.showSnackbar(ev.message)
+                                }
+                            }
+                        }
+
+                        HomeScreen(
+                            uiState = state,
+                            onSearchQueryChange = vm::onSearchQueryChange,
+                            onLocalImportClick = { importLauncher.launch(arrayOf("application/pdf")) },
+                            onGoogleDriveClick = { navigateToTopDestination(NavRoute.Cloud) },
+                            onSyncNowClick = vm::triggerSyncNow,
+                            onOpenPdf = { fileId -> navController.navigate(NavRoute.Reader(fileId)) }
+                        )
+                    }
+
+                    composable<NavRoute.Library> {
+                        val vm: LibraryViewModel = hiltViewModel()
+                        val state by vm.uiState.collectAsStateWithLifecycle()
+                        val importLauncher = rememberLauncherForActivityResult(
+                            ActivityResultContracts.OpenDocument()
+                        ) { uri ->
+                            uri?.let { vm.importPdf(it.toString()) }
+                        }
+
+                        BackHandler(enabled = state.currentFolderId != null) {
+                            vm.navigateUpFolder()
+                        }
+
+                        LaunchedEffect(Unit) {
+                            vm.events.collect { ev ->
+                                when (ev) {
+                                    is LibraryEvent.ShowMessage -> snackbarHostState.showSnackbar(ev.message)
+                                    is LibraryEvent.SharePdfUri -> {
+                                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "application/pdf"
+                                            putExtra(Intent.EXTRA_STREAM, ev.uri)
+                                            putExtra(Intent.EXTRA_SUBJECT, ev.title)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        context.startActivity(Intent.createChooser(shareIntent, ev.title))
+                                    }
+                                }
+                            }
+                        }
+
+                        LibraryScreen(
+                            uiState = state,
+                            onSelectTab = vm::selectTab,
+                            onToggleGridList = vm::toggleGridList,
+                            onToggleFavoritesFilter = vm::toggleFavoritesFilter,
+                            onOpenFolder = vm::openFolder,
+                            onCreateFolder = vm::createFolder,
+                            onRenameFolder = vm::renameFolder,
+                            onDeleteFolder = vm::deleteFolder,
+                            onOpenPdf = { fileId -> navController.navigate(NavRoute.Reader(fileId)) },
+                            onToggleFavorite = vm::toggleFavorite,
+                            onSetKeepOffline = vm::setKeepOffline,
+                            onMoveToFolder = vm::moveFileToFolder,
+                            onMoveToTrash = vm::moveToTrash,
+                            onSharePdf = vm::sharePdf,
+                            onQuickImportClick = { importLauncher.launch(arrayOf("application/pdf")) }
+                        )
+                    }
+
+                    composable<NavRoute.Cloud> {
+                        val vm: CloudViewModel = hiltViewModel()
+                        val state by vm.uiState.collectAsStateWithLifecycle()
+
+                        LaunchedEffect(Unit) {
+                            vm.events.collect { ev ->
+                                if (ev is CloudEvent.ShowMessage) {
+                                    snackbarHostState.showSnackbar(ev.message)
+                                }
+                            }
+                        }
+
+                        CloudScreen(
+                            uiState = state,
+                            onConnectDrive = {
+                                if (activity != null) mainViewModel.startGoogleSignIn(activity)
+                            },
+                            onSignOut = mainViewModel::signOut,
+                            onSetAutoSync = vm::setAutoSync,
+                            onSetWifiOnly = vm::setWifiOnly,
+                            onSyncNow = vm::syncNow,
+                            onRetryItem = vm::retryItem,
+                            onRetryAllFailed = vm::retryAllFailed,
+                            onBackToHome = { navigateToTopDestination(NavRoute.Home) }
+                        )
+                    }
+
+                    composable<NavRoute.Tools> {
+                        val settingsVm: SettingsViewModel = hiltViewModel()
+                        val settingsState by settingsVm.uiState.collectAsStateWithLifecycle()
+
+                        LaunchedEffect(Unit) {
+                            settingsVm.events.collect { ev ->
+                                if (ev is SettingsEvent.ShowMessage) {
+                                    snackbarHostState.showSnackbar(ev.message)
+                                }
+                            }
+                        }
+
+                        ToolsScreen(
+                            isBengaliModelReady = settingsState.isBengaliModelReady,
+                            isDownloadingModel = settingsState.isDownloadingModel,
+                            onOpenNotesAndBookmarks = { navController.navigate(NavRoute.NotesAndBookmarks) },
+                            onOpenSecureFolder = { navController.navigate(NavRoute.SecureFolder) },
+                            onOpenTrash = { navController.navigate(NavRoute.Trash) },
+                            onDownloadBengaliModel = settingsVm::downloadBengaliModel
+                        )
+                    }
+
+                    composable<NavRoute.Settings> {
+                        val vm: SettingsViewModel = hiltViewModel()
+                        val state by vm.uiState.collectAsStateWithLifecycle()
+
+                        LaunchedEffect(Unit) {
+                            vm.refreshInfo()
+                            vm.events.collect { ev ->
+                                if (ev is SettingsEvent.ShowMessage) {
+                                    snackbarHostState.showSnackbar(ev.message)
+                                }
+                            }
+                        }
+
+                        SettingsScreen(
+                            uiState = state,
+                            onSetThemeMode = vm::setThemeMode,
+                            onSetLanguage = vm::setLanguage,
+                            onSetNotifications = vm::setNotificationsEnabled,
+                            onSetCacheLimitMb = vm::setCacheLimitMb,
+                            onClearCache = vm::clearCache,
+                            onSetWifiOnly = vm::setWifiOnlySync,
+                            onSetAppLockEnabled = vm::setAppLockEnabled,
+                            onSavePin = vm::saveAppLockPin,
+                            onRefreshStorage = vm::refreshInfo,
+                            onCheckForUpdates = { mainViewModel.checkForUpdates(manual = true) }
+                        )
+                    }
+
+                    composable<NavRoute.Reader> {
+                        val vm: ReaderViewModel = hiltViewModel()
+                        val state by vm.uiState.collectAsStateWithLifecycle()
+                        var showTranslationSheet by remember { mutableStateOf(false) }
+
+                        LaunchedEffect(Unit) {
+                            vm.events.collect { ev ->
+                                when (ev) {
+                                    is ReaderEvent.ShowMessage -> coroutineScope.launch {
+                                        snackbarHostState.showSnackbar(ev.message)
+                                    }
+                                    is ReaderEvent.OpenTranslationSheet -> showTranslationSheet = true
+                                    is ReaderEvent.SharePdfUri -> {
+                                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "application/pdf"
+                                            putExtra(Intent.EXTRA_STREAM, ev.uri)
+                                            putExtra(Intent.EXTRA_SUBJECT, ev.title)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        context.startActivity(Intent.createChooser(shareIntent, ev.title))
+                                    }
+                                    is ReaderEvent.OpenNoteEditor -> Unit
+                                }
+                            }
+                        }
+
+                        ReaderScreen(
+                            uiState = state,
+                            renderPageBitmap = vm::renderPageBitmap,
+                            renderThumbnailBitmap = vm::renderThumbnailBitmap,
+                            onBack = { navController.popBackStack() },
+                            onGoToPage = vm::goToPage,
+                            onSetActiveTool = vm::setActiveTool,
+                            onSetSelectedColor = vm::setSelectedColor,
+                            onTapPageNormalized = { x, y -> vm.selectBlockAtPoint(x, y) },
+                            onHighlightSelection = vm::applySelectionHighlight,
+                            onUnderlineSelection = vm::applySelectionUnderline,
+                            onCopySelection = vm::copySelectedText,
+                            onTranslateSelection = { vm.translateSelectedText() },
+                            onSwapTranslationLanguages = vm::swapTranslationLanguages,
+                            onSaveNote = vm::updateNoteText,
+                            onDeleteAnnotation = vm::deleteAnnotation,
+                            onToggleBookmark = vm::toggleBookmarkCurrentPage,
+                            onSaveNewCopy = vm::saveAnnotatedCopy,
+                            onSharePdf = vm::shareCurrentPdf,
+                            showTranslationSheet = showTranslationSheet,
+                            onDismissTranslationSheet = { showTranslationSheet = false }
+                        )
+                    }
+
+                    composable<NavRoute.NotesAndBookmarks> {
+                        val vm: NotesBookmarksViewModel = hiltViewModel()
+                        val state by vm.uiState.collectAsStateWithLifecycle()
+                        NotesBookmarksScreen(
+                            uiState = state,
+                            onBack = { navController.popBackStack() },
+                            onOpenAtPage = { fileId, page ->
+                                navController.navigate(NavRoute.Reader(fileId, page))
+                            },
+                            onDeleteAnnotation = vm::deleteAnnotation,
+                            onDeleteBookmark = vm::deleteBookmark
+                        )
+                    }
+
+                    composable<NavRoute.Trash> {
+                        val vm: TrashViewModel = hiltViewModel()
+                        val state by vm.uiState.collectAsStateWithLifecycle()
+                        LaunchedEffect(Unit) {
+                            vm.events.collect { ev ->
+                                if (ev is TrashEvent.ShowMessage) snackbarHostState.showSnackbar(ev.message)
+                            }
+                        }
+                        TrashScreen(
+                            uiState = state,
+                            onBack = { navController.popBackStack() },
+                            onRestore = vm::restore,
+                            onDeleteForever = vm::deletePermanently
+                        )
+                    }
+
+                    composable<NavRoute.SecureFolder> {
+                        val vm: SecureFolderViewModel = hiltViewModel()
+                        val state by vm.uiState.collectAsStateWithLifecycle()
+                        val secureImportLauncher = rememberLauncherForActivityResult(
+                            ActivityResultContracts.OpenDocument()
+                        ) { uri ->
+                            uri?.let { vm.importEncryptedPdf(it.toString()) }
+                        }
+                        LaunchedEffect(Unit) {
+                            vm.events.collect { ev ->
+                                when (ev) {
+                                    is SecureFolderEvent.ShowMessage -> snackbarHostState.showSnackbar(ev.message)
+                                    is SecureFolderEvent.OpenPdf -> navController.navigate(NavRoute.Reader(ev.fileId))
+                                }
+                            }
+                        }
+                        SecureFolderScreen(
+                            uiState = state,
+                            onBack = { navController.popBackStack() },
+                            onImportEncrypted = { secureImportLauncher.launch(arrayOf("application/pdf")) },
+                            onOpenEncryptedPdf = { fileId -> navController.navigate(NavRoute.Reader(fileId)) },
+                            onDeleteEncryptedPdf = vm::deleteEncryptedPdf
+                        )
+                    }
+                }
+            }
+        }
+    }
+            }
+        }
+
+        if (mainUiState.isLocked) {
+            val lockVm: LockViewModel = hiltViewModel()
+            val lockState by lockVm.uiState.collectAsStateWithLifecycle()
+            LaunchedEffect(Unit) {
+                lockVm.events.collect { ev ->
+                    if (ev is LockEvent.Unlocked) {
+                        mainViewModel.unlockApp()
+                    }
+                }
+            }
+            LockScreen(
+                uiState = lockState,
+                onDigitPressed = lockVm::onDigitPressed,
+                onBackspace = lockVm::onBackspace,
+                onVerifyPin = lockVm::verifyPin,
+                onBiometricSuccess = mainViewModel::unlockApp
+            )
+        }
+
+        // Mandatory blocking modal dialog when an update is available
+        val updateState by mainViewModel.updateState.collectAsStateWithLifecycle()
+        if (updateState is UpdateState.UpdateAvailable) {
+            val updateAvailable = updateState as UpdateState.UpdateAvailable
+            ForceUpdateDialog(
+                state = updateAvailable,
+                language = mainUiState.settings.language,
+                onStartDownloadAndInstall = mainViewModel::startUpdateDownloadAndInstall,
+                onGrantInstallPermission = {
+                    if (activity != null) mainViewModel.grantInstallPermission(activity)
+                },
+                onLaunchInstaller = mainViewModel::launchInstaller,
+                onOpenBrowserFallback = { url ->
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(intent)
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun LaunchSplashOverlay() {
+    val infiniteTransition = rememberInfiniteTransition(label = "splash_pulse")
+    val scale by infiniteTransition.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.04f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(700, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "splash_icon_scale"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                        MaterialTheme.colorScheme.background
+                    )
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                tonalElevation = 4.dp,
+                modifier = Modifier
+                    .size(88.dp)
+                    .scale(scale)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Filled.PictureAsPdf,
+                        contentDescription = stringResource(R.string.app_name),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(44.dp)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = stringResource(R.string.app_name),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+        }
+    }
+}

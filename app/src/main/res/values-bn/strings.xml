@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">পিডিএফ লাইব্রেরি</string>
+    <string name="sync_channel_name">ক্লাউড সিঙ্ক ও আপলোড</string>
+    <string name="sync_channel_description">গুগল ড্রাইভের সাথে পিডিএফ সিঙ্ক করার অগ্রগতি দেখায়</string>
+    <string name="sync_notification_title">গুগল ড্রাইভের সাথে সিঙ্ক হচ্ছে</string>
+    <string name="sync_notification_uploading">%1$s আপলোড হচ্ছে (%2$d%%)</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">হোম</string>
+    <string name="nav_library">আমার পিডিএফ</string>
+    <string name="nav_cloud">ক্লাউড</string>
+    <string name="nav_tools">টুলস</string>
+    <string name="nav_settings">সেটিংস</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_title">আপনার ক্লাউড-ফার্স্ট পিডিএফ লাইব্রেরি</string>
+    <string name="onboarding_subtitle">অফলাইনে পড়ুন, মূল ফাইল না বদলে নোট ও হাইলাইট করুন, ইংরেজি ও বাংলায় অফলাইন অনুবাদ করুন এবং গুগল ড্রাইভে নিরাপদে সিঙ্ক করুন।</string>
+    <string name="onboarding_get_started">শুরু করুন</string>
+    <string name="onboarding_sign_in">গুগল দিয়ে সাইন ইন করুন</string>
+    <string name="onboarding_continue_offline">অফলাইনে চালিয়ে যান</string>
+    <string name="onboarding_feature_cloud">গুগল ড্রাইভই আপনার মূল সংরক্ষণাগার</string>
+    <string name="onboarding_feature_offline">সম্পূর্ণ অফলাইনে পড়া, হাইলাইট, নোট ও বুকমার্ক</string>
+    <string name="onboarding_feature_translate">অফলাইন ইংরেজি ↔ বাংলা অনুবাদ ও AES-256 সুরক্ষিত ফোল্ডার</string>
+
+    <!-- Home -->
+    <string name="home_greeting">পিডিএফ লাইব্রেরি</string>
+    <string name="home_search_hint">ফাইলের নাম বা ভেতরের লেখা দিয়ে খুঁজুন…</string>
+    <string name="home_sync_banner_connected">ড্রাইভ সংযুক্ত • %1$d টি অপেক্ষমাণ</string>
+    <string name="home_sync_banner_disconnected">অফলাইন মোড • সিঙ্ক করতে গুগল ড্রাইভ সংযুক্ত করুন</string>
+    <string name="home_sync_now">এখনই সিঙ্ক করুন</string>
+    <string name="home_quick_access">দ্রুত অ্যাক্সেস</string>
+    <string name="home_local_import">ফোন থেকে যোগ</string>
+    <string name="home_google_drive">গুগল ড্রাইভ</string>
+    <string name="home_recent_files">সাম্প্রতিক ফাইল</string>
+    <string name="home_favorites">পছন্দের তালিকা</string>
+    <string name="home_empty_title">আপনার লাইব্রেরি প্রস্তুত</string>
+    <string name="home_empty_subtitle">ফোন থেকে পিডিএফ ইম্পোর্ট করুন অথবা গুগল ড্রাইভ সংযুক্ত করুন।</string>
+
+    <!-- Library -->
+    <string name="library_title">আমার পিডিএফ</string>
+    <string name="library_tab_all">সব</string>
+    <string name="library_tab_offline">অফলাইন</string>
+    <string name="library_tab_drive_only">শুধু ড্রাইভে</string>
+    <string name="library_new_folder">নতুন ফোল্ডার</string>
+    <string name="library_folder_name_hint">ফোল্ডারের নাম</string>
+    <string name="library_create">তৈরি করুন</string>
+    <string name="library_rename">নাম বদলান</string>
+    <string name="library_move">ফোল্ডারে সরান</string>
+    <string name="library_delete">মুছে ফেলুন</string>
+    <string name="library_favorites_filter">পছন্দ</string>
+    <string name="library_personal_docs">ব্যক্তিগত নথিপত্র</string>
+    <string name="library_keep_offline">অফলাইনে রাখুন</string>
+    <string name="library_favorite">পছন্দ করুন</string>
+    <string name="library_move_to_trash">ট্র্যাশে সরান</string>
+    <string name="library_share">এক্সপোর্ট ও শেয়ার</string>
+    <string name="library_quick_import">পিডিএফ যোগ</string>
+    <string name="library_empty">এই তালিকায় কোনো পিডিএফ নেই।</string>
+    <string name="library_root_folder">লাইব্রেরি</string>
+
+    <!-- Reader -->
+    <string name="reader_page_indicator">পৃষ্ঠা %1$d / %2$d</string>
+    <string name="reader_tool_annotate">টীকা</string>
+    <string name="reader_tool_highlight">হাইলাইট</string>
+    <string name="reader_tool_note">নোট</string>
+    <string name="reader_tool_underline">আন্ডারলাইন</string>
+    <string name="reader_tool_edit">সম্পাদনা</string>
+    <string name="reader_tool_more">আরও</string>
+    <string name="reader_action_translate">অনুবাদ</string>
+    <string name="reader_action_copy">কপি</string>
+    <string name="reader_action_bookmark">বুকমার্ক</string>
+    <string name="reader_save_new_copy">নতুন কপি সংরক্ষণ</string>
+    <string name="reader_share_pdf">পিডিএফ শেয়ার</string>
+    <string name="reader_offline_unavailable">এই ফাইলটি অফলাইনে উপলব্ধ নয়।</string>
+    <string name="reader_note_title">নোট যোগ করুন</string>
+    <string name="reader_note_hint">এই পৃষ্ঠার জন্য নোট লিখুন…</string>
+    <string name="reader_save">সংরক্ষণ</string>
+    <string name="reader_cancel">বাতিল</string>
+    <string name="reader_translate_title">অফলাইন অনুবাদ</string>
+    <string name="reader_translate_swap">ইংরেজি ↔ বাংলা বদলান</string>
+    <string name="reader_translating">অফলাইনে অনুবাদ হচ্ছে…</string>
+    <string name="reader_tap_text_hint">হাইলাইট, নোট বা অনুবাদের জন্য অনুচ্ছেদে ট্যাপ করুন</string>
+
+    <!-- Notes & Bookmarks -->
+    <string name="notes_bookmarks_title">নোট ও বুকমার্ক</string>
+    <string name="notes_tab">নোট ও হাইলাইট</string>
+    <string name="bookmarks_tab">বুকমার্ক</string>
+    <string name="notes_empty">এখনো কোনো নোট বা হাইলাইট নেই।</string>
+    <string name="bookmarks_empty">এখনো কোনো বুকমার্ক নেই।</string>
+    <string name="page_number_label">পৃষ্ঠা %1$d</string>
+
+    <!-- Cloud -->
+    <string name="cloud_title">ক্লাউড সেবা</string>
+    <string name="cloud_connected_as">সংযুক্ত: %1$s</string>
+    <string name="cloud_not_connected">গুগল ড্রাইভ সংযুক্ত নয়</string>
+    <string name="cloud_connect_drive">গুগল ড্রাইভ সংযুক্ত করুন</string>
+    <string name="cloud_disconnect">সাইন আউট</string>
+    <string name="cloud_auto_sync">স্বয়ংক্রিয় ব্যাকগ্রাউন্ড সিঙ্ক</string>
+    <string name="cloud_wifi_only">শুধুমাত্র ওয়াই-ফাইতে সিঙ্ক</string>
+    <string name="cloud_start_sync">এখনই সিঙ্ক শুরু করুন</string>
+    <string name="cloud_storage_usage">স্টোরেজ ব্যবহার</string>
+    <string name="cloud_local_storage">ফোন স্টোরেজ ও ক্যাশ</string>
+    <string name="cloud_drive_storage">গুগল ড্রাইভ ব্যবহার</string>
+    <string name="cloud_queue_pending">সিঙ্ক সারি</string>
+    <string name="cloud_queue_failed">ব্যর্থ সিঙ্ক ও আপলোড</string>
+    <string name="cloud_retry">আবার চেষ্টা</string>
+    <string name="cloud_retry_all">সব আবার চেষ্টা</string>
+    <string name="cloud_queue_empty">সব ফাইল হালনাগাদ রয়েছে।</string>
+
+    <!-- Tools -->
+    <string name="tools_title">টুলস ও ভল্ট</string>
+    <string name="tools_notes_bookmarks">নোট ও বুকমার্ক</string>
+    <string name="tools_notes_bookmarks_desc">সব হাইলাইট, নোট এবং বুকমার্ক দেখুন</string>
+    <string name="tools_secure_folder">সুরক্ষিত ফোল্ডার</string>
+    <string name="tools_secure_folder_desc">AES-256-GCM এনক্রিপ্টেড ব্যক্তিগত পিডিএফ</string>
+    <string name="tools_trash">ট্র্যাশ</string>
+    <string name="tools_trash_desc">স্থায়ীভাবে মুছে যাওয়ার আগে ৩০ দিনের পুনরুদ্ধার</string>
+    <string name="tools_translation_models">অফলাইন অনুবাদ মডেল</string>
+    <string name="tools_translation_models_desc">ইংরেজি ↔ বাংলা অন-ডিভাইস ML Kit</string>
+    <string name="tools_download_bn_model">বাংলা মডেল ডাউনলোড</string>
+    <string name="tools_model_ready">বাংলা মডেল অফলাইনে প্রস্তুত</string>
+
+    <!-- Trash -->
+    <string name="trash_title">ট্র্যাশ</string>
+    <string name="trash_retention_banner">ট্র্যাশের ফাইলগুলো ৩০ দিন পর ফোন ও গুগল ড্রাইভ থেকে স্থায়ীভাবে মুছে যাবে।</string>
+    <string name="trash_restore">পুনরুদ্ধার</string>
+    <string name="trash_delete_forever">স্থায়ীভাবে মুছুন</string>
+    <string name="trash_empty">ট্র্যাশ খালি।</string>
+    <string name="trash_days_left">%1$d দিন বাকি</string>
+
+    <!-- Secure Folder -->
+    <string name="secure_folder_title">সুরক্ষিত ফোল্ডার</string>
+    <string name="secure_folder_banner">Android Keystore AES-256-GCM এনক্রিপশন ও স্ক্রিনশট সুরক্ষায় সংরক্ষিত।</string>
+    <string name="secure_folder_import">এনক্রিপ্টেড পিডিএফ যোগ</string>
+    <string name="secure_folder_empty">সুরক্ষিত ফোল্ডারে কোনো ফাইল নেই।</string>
+
+    <!-- Settings -->
+    <string name="settings_title">সেটিংস</string>
+    <string name="settings_appearance">থিম ও চেহারা</string>
+    <string name="settings_theme_system">সিস্টেম</string>
+    <string name="settings_theme_light">লাইট</string>
+    <string name="settings_theme_dark">ডার্ক</string>
+    <string name="settings_language">ভাষা</string>
+    <string name="settings_lang_en">English</string>
+    <string name="settings_lang_bn">বাংলা (Bengali)</string>
+    <string name="settings_notifications">সিঙ্ক নোটিফিকেশন</string>
+    <string name="settings_storage_sync">স্টোরেজ ও সিঙ্ক</string>
+    <string name="settings_cache_limit">অফলাইন ক্যাশ সীমা: %1$d মেগাবাইট</string>
+    <string name="settings_clear_cache">ক্যাশ পরিষ্কার করুন</string>
+    <string name="settings_wifi_only">শুধু ওয়াই-ফাই সিঙ্ক</string>
+    <string name="settings_security">নিরাপত্তা</string>
+    <string name="settings_app_lock">অ্যাপ লক (বায়োমেট্রিক / পিন)</string>
+    <string name="settings_set_pin">পিন সেট / পরিবর্তন করুন</string>
+    <string name="settings_pin_hint">৪–৬ সংখ্যার পিন লিখুন</string>
+    <string name="settings_about">পিডিএফ লাইব্রেরি সম্পর্কে</string>
+    <string name="settings_privacy_policy">গোপনীয়তা নীতি</string>
+    <string name="settings_terms_of_service">ব্যবহারের শর্তাবলী</string>
+    <string name="settings_help">সহায়তা ও প্রশ্নোত্তর</string>
+    <string name="settings_check_update">নতুন আপডেট চেক করুন</string>
+    <string name="settings_current_version_label">বর্তমান ভার্সন: v%1$s</string>
+
+    <!-- Storage & Breakdown -->
+    <string name="settings_storage_overview">ডিভাইস ও ক্যাশ স্টোরেজ বিবরণ</string>
+    <string name="settings_storage_imported">আমার মূল নথি (লোকাল)</string>
+    <string name="settings_storage_cache">অফলাইন ক্যাশ ফাইল</string>
+    <string name="settings_storage_secure">সুরক্ষিত ভল্ট (এনক্রিপ্টেড)</string>
+    <string name="settings_storage_total_device">ডিভাইসে মোট ব্যবহৃত জায়গা</string>
+    <string name="settings_storage_drive">গুগল ড্রাইভ ক্লাউড</string>
+    <string name="settings_storage_quota">ড্রাইভ কোটা: %2$s-এর মধ্যে %1$s ব্যবহৃত</string>
+    <string name="settings_cache_used_ratio">%2$s সীমার মধ্যে %1$s ব্যবহৃত (%3$d%%)</string>
+    <string name="settings_cache_preset_label">দ্রুত সীমা নির্ধারণ</string>
+    <string name="settings_clear_cache_amount">ক্যাশ পরিষ্কার করুন (%1$s)</string>
+    <string name="settings_cache_empty">ক্যাশ খালি রয়েছে (০ কেবি)</string>
+
+    <!-- Developer & About -->
+    <string name="about_developer_title">ডেভেলপার পরিচিতি</string>
+    <string name="about_developer_name">H.M. Ibrahim Toha Sarkar</string>
+    <string name="about_developer_role">প্রধান অ্যান্ড্রয়েড ও সফটওয়্যার ইঞ্জিনিয়ার</string>
+    <string name="about_developer_bio">কোটলিন এবং জেটপ্যাক কম্পোজ দিয়ে উচ্চ পারফরম্যান্স, ক্লাউড-ফার্স্ট ও ব্যক্তিগত তথ্যের সর্বোচ্চ সুরক্ষাসম্পন্ন আধুনিক অ্যান্ড্রয়েড অ্যাপ্লিকেশন তৈরিতে নিবেদিতপ্রাণ সফটওয়্যার ইঞ্জিনিয়ার।</string>
+    <string name="about_developer_email_label">ডেভেলপারকে ইমেইল করুন</string>
+    <string name="about_developer_github_label">গিটহাব: hmabirsarkar</string>
+    <string name="about_developer_feedback_label">মতামত ও পরামর্শ পাঠান</string>
+    <string name="about_developer_location">ঠিকানা: বাংলাদেশ</string>
+    <string name="about_app_specs">অ্যাপ্লিকেশনের বিবরণ</string>
+    <string name="about_app_package">প্যাকেজ: %1$s</string>
+    <string name="about_app_version">ভার্সন: ১.০.০ (বিল্ড ১)</string>
+    <string name="about_architecture_tag">ক্লিন আর্কিটেকচার • এমভিভিএম • স্টেটফ্লো • হিল্ট</string>
+    <string name="about_features_title">মূল প্রযুক্তিগত স্তম্ভসমূহ</string>
+    <string name="about_feature_drive_title">☁️ গুগল ড্রাইভই প্রধান উৎস</string>
+    <string name="about_feature_drive_desc">ড্রাইভ এপিআই ৩-এর ন্যূনতম drive.file স্কোপের মাধ্যমে ক্লাউড সিঙ্ক পরিচালিত হয়। সব ফাইল ক্লাউডে সুরক্ষিত থাকে।</string>
+    <string name="about_feature_offline_title">📱 ১০০% অফলাইন সুবিধা</string>
+    <string name="about_feature_offline_desc">ফোন থেকে ইম্পোর্ট করলে ফাইলটি অ্যাপের নিজস্ব স্টোরেজে সংরক্ষিত হয়। ইন্টারনেট ছাড়াই পড়া, এনোটেশন ও বুকমার্ক কাজ করে।</string>
+    <string name="about_feature_anno_title">✏️ অবিকৃত মূল পিডিএফ ও এনোটেশন</string>
+    <string name="about_feature_anno_desc">হাইলাইট, নোট ও বুকমার্ক রুম ডাটাবেজে ও ড্রাইভে JSON সাইডকার হিসেবে সংরক্ষিত থাকে। মূল ফাইল কখনো পরিবর্তিত হয় না।</string>
+    <string name="about_feature_security_title">🔒 হার্ডওয়্যার কিস্টোর এনক্রিপশন</string>
+    <string name="about_feature_security_desc">ব্যক্তিগত নথিগুলো Android Keystore AES-256-GCM দিয়ে এনক্রিপ্ট থাকে। অ্যাপ লকে বায়োমেট্রিক ও PBKDF2 পিন রয়েছে।</string>
+    <string name="about_feature_translation_title">🌐 অন-ডিভাইস অফলাইন অনুবাদ</string>
+    <string name="about_feature_translation_desc">গুগল এমএল কিটের মাধ্যমে ইন্টারনেট ছাড়াই ডিভাইসের ভেতরে ১০০% অফলাইনে ইংরেজি ও বাংলা অনুবাদ সম্পন্ন হয়।</string>
+
+    <!-- Lock Screen -->
+    <string name="lock_title">পিডিএফ লাইব্রেরি লক করা</string>
+    <string name="lock_subtitle">চালিয়ে যেতে বায়োমেট্রিক বা পিন ব্যবহার করুন</string>
+    <string name="lock_use_biometric">বায়োমেট্রিক ব্যবহার</string>
+    <string name="lock_unlock">আনলক</string>
+    <string name="lock_enter_pin">পিন লিখুন</string>
+    <string name="lock_biometric_prompt_title">পিডিএফ লাইব্রেরি আনলক</string>
+    <string name="lock_biometric_prompt_subtitle">আপনার নথিতে প্রবেশ করতে পরিচয় যাচাই করুন</string>
+    <string name="lock_biometric_negative">পিন ব্যবহার করুন</string>
+
+    <!-- Common & Sync Badges -->
+    <string name="common_back">ফিরে যান</string>
+    <string name="common_ok">ঠিক আছে</string>
+    <string name="common_cancel">বাতিল</string>
+    <string name="common_delete">মুছুন</string>
+    <string name="common_close">বন্ধ করুন</string>
+    <string name="sync_status_synced">সিঙ্কড</string>
+    <string name="sync_status_pending">অপেক্ষমাণ</string>
+    <string name="sync_status_failed">ব্যর্থ</string>
+    <string name="sync_status_drive_only">ড্রাইভ</string>
+</resources>

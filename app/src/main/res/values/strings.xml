@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PDF Library</string>
+    <string name="default_web_client_id" translatable="false">320132194079-17vr6mg6o073gslo8uqv0di3vqbs6d0p.apps.googleusercontent.com</string>
+    <string name="sync_channel_name">Cloud Sync &amp; Uploads</string>
+    <string name="sync_channel_description">Shows background progress while syncing PDFs with Google Drive</string>
+    <string name="sync_notification_title">Syncing with Google Drive</string>
+    <string name="sync_notification_uploading">Uploading %1$s (%2$d%%)</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_library">My PDFs</string>
+    <string name="nav_cloud">Cloud</string>
+    <string name="nav_tools">Tools</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_title">Your Cloud-First PDF Sanctuary</string>
+    <string name="onboarding_subtitle">Read offline, annotate without touching originals, translate English &amp; Bengali on-device, and sync effortlessly with Google Drive.</string>
+    <string name="onboarding_get_started">Get Started</string>
+    <string name="onboarding_sign_in">Sign in with Google</string>
+    <string name="onboarding_continue_offline">Continue Offline</string>
+    <string name="onboarding_feature_cloud">Google Drive as your single source of truth</string>
+    <string name="onboarding_feature_offline">Full offline reading, highlights, notes &amp; bookmarks</string>
+    <string name="onboarding_feature_translate">Offline English ↔ Bengali translation &amp; AES-256 Vault</string>
+
+    <!-- Home -->
+    <string name="home_greeting">PDF Library</string>
+    <string name="home_search_hint">Search by filename or PDF text…</string>
+    <string name="home_sync_banner_connected">Drive connected • %1$d pending</string>
+    <string name="home_sync_banner_disconnected">Offline mode • Connect Google Drive to sync</string>
+    <string name="home_sync_now">Sync Now</string>
+    <string name="home_quick_access">Quick Access</string>
+    <string name="home_local_import">Local Import</string>
+    <string name="home_google_drive">Google Drive</string>
+    <string name="home_recent_files">Recent Files</string>
+    <string name="home_favorites">Favorites</string>
+    <string name="home_empty_title">Your library awaits</string>
+    <string name="home_empty_subtitle">Import a PDF from your device or connect Google Drive to access your documents anywhere.</string>
+
+    <!-- Library -->
+    <string name="library_title">My PDFs</string>
+    <string name="library_tab_all">All</string>
+    <string name="library_tab_offline">Offline</string>
+    <string name="library_tab_drive_only">Drive-only</string>
+    <string name="library_new_folder">New Folder</string>
+    <string name="library_folder_name_hint">Folder name</string>
+    <string name="library_create">Create</string>
+    <string name="library_rename">Rename</string>
+    <string name="library_move">Move to folder</string>
+    <string name="library_delete">Delete</string>
+    <string name="library_favorites_filter">Favorites</string>
+    <string name="library_personal_docs">Personal Documents</string>
+    <string name="library_keep_offline">Keep Offline</string>
+    <string name="library_favorite">Favorite</string>
+    <string name="library_move_to_trash">Move to Trash</string>
+    <string name="library_share">Export &amp; Share</string>
+    <string name="library_quick_import">Import PDF</string>
+    <string name="library_empty">No PDFs match this filter yet.</string>
+    <string name="library_root_folder">Library</string>
+
+    <!-- Reader -->
+    <string name="reader_page_indicator">Page %1$d / %2$d</string>
+    <string name="reader_tool_annotate">Annotate</string>
+    <string name="reader_tool_highlight">Highlight</string>
+    <string name="reader_tool_note">Note</string>
+    <string name="reader_tool_underline">Underline</string>
+    <string name="reader_tool_edit">Edit</string>
+    <string name="reader_tool_more">More</string>
+    <string name="reader_action_translate">Translate</string>
+    <string name="reader_action_copy">Copy</string>
+    <string name="reader_action_bookmark">Bookmark</string>
+    <string name="reader_save_new_copy">Save as new copy</string>
+    <string name="reader_share_pdf">Share PDF</string>
+    <string name="reader_offline_unavailable">This file is not available offline.</string>
+    <string name="reader_note_title">Add Note</string>
+    <string name="reader_note_hint">Write your note for this page…</string>
+    <string name="reader_save">Save</string>
+    <string name="reader_cancel">Cancel</string>
+    <string name="reader_translate_title">On-Device Translation</string>
+    <string name="reader_translate_swap">Swap English ↔ Bengali</string>
+    <string name="reader_translating">Translating offline…</string>
+    <string name="reader_tap_text_hint">Tap a paragraph to select, highlight, note, or translate</string>
+
+    <!-- Notes & Bookmarks -->
+    <string name="notes_bookmarks_title">Notes &amp; Bookmarks</string>
+    <string name="notes_tab">Notes &amp; Highlights</string>
+    <string name="bookmarks_tab">Bookmarks</string>
+    <string name="notes_empty">No notes or highlights yet.</string>
+    <string name="bookmarks_empty">No bookmarks saved yet.</string>
+    <string name="page_number_label">Page %1$d</string>
+
+    <!-- Cloud -->
+    <string name="cloud_title">Cloud Services</string>
+    <string name="cloud_connected_as">Connected as %1$s</string>
+    <string name="cloud_not_connected">Not connected to Google Drive</string>
+    <string name="cloud_connect_drive">Connect Google Drive</string>
+    <string name="cloud_disconnect">Sign Out</string>
+    <string name="cloud_auto_sync">Automatic Background Sync</string>
+    <string name="cloud_wifi_only">Sync on Wi-Fi Only</string>
+    <string name="cloud_start_sync">Start Sync Now</string>
+    <string name="cloud_storage_usage">Storage Usage</string>
+    <string name="cloud_local_storage">App Local &amp; Cache</string>
+    <string name="cloud_drive_storage">Google Drive Usage</string>
+    <string name="cloud_queue_pending">Sync Queue</string>
+    <string name="cloud_queue_failed">Failed Uploads &amp; Syncs</string>
+    <string name="cloud_retry">Retry</string>
+    <string name="cloud_retry_all">Retry All</string>
+    <string name="cloud_queue_empty">Everything is up to date.</string>
+
+    <!-- Tools -->
+    <string name="tools_title">Tools &amp; Vault</string>
+    <string name="tools_notes_bookmarks">Notes &amp; Bookmarks</string>
+    <string name="tools_notes_bookmarks_desc">Browse all highlights, notes, and page bookmarks</string>
+    <string name="tools_secure_folder">Secure Folder</string>
+    <string name="tools_secure_folder_desc">AES-256-GCM encrypted private PDFs</string>
+    <string name="tools_trash">Trash</string>
+    <string name="tools_trash_desc">30-day recovery before permanent deletion</string>
+    <string name="tools_translation_models">Offline Translation Models</string>
+    <string name="tools_translation_models_desc">English ↔ Bengali on-device ML Kit</string>
+    <string name="tools_download_bn_model">Download Bengali Model</string>
+    <string name="tools_model_ready">Bengali Model Ready Offline</string>
+
+    <!-- Trash -->
+    <string name="trash_title">Trash</string>
+    <string name="trash_retention_banner">Items in Trash are permanently removed from this device and Google Drive after 30 days.</string>
+    <string name="trash_restore">Restore</string>
+    <string name="trash_delete_forever">Delete Forever</string>
+    <string name="trash_empty">Trash is empty.</string>
+    <string name="trash_days_left">%1$d days remaining</string>
+
+    <!-- Secure Folder -->
+    <string name="secure_folder_title">Secure Folder</string>
+    <string name="secure_folder_banner">Protected with Android Keystore AES-256-GCM encryption and screenshot blocking.</string>
+    <string name="secure_folder_import">Add Encrypted PDF</string>
+    <string name="secure_folder_empty">No encrypted documents yet.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_lang_en">English</string>
+    <string name="settings_lang_bn">বাংলা (Bengali)</string>
+    <string name="settings_notifications">Sync Notifications</string>
+    <string name="settings_storage_sync">Storage &amp; Sync</string>
+    <string name="settings_cache_limit">Offline Cache Limit: %1$d MB</string>
+    <string name="settings_clear_cache">Clear Evictable Cache</string>
+    <string name="settings_wifi_only">Wi-Fi Only Sync</string>
+    <string name="settings_security">Security</string>
+    <string name="settings_app_lock">App Lock (Biometric / PIN)</string>
+    <string name="settings_set_pin">Set / Change Fallback PIN</string>
+    <string name="settings_pin_hint">Enter 4–6 digit PIN</string>
+    <string name="settings_about">About PDF Library</string>
+    <string name="settings_privacy_policy">Privacy Policy</string>
+    <string name="settings_terms_of_service">Terms of Service</string>
+    <string name="settings_help">Help &amp; FAQ</string>
+    <string name="settings_check_update">Check for Updates</string>
+    <string name="settings_current_version_label">Installed Version: v%1$s</string>
+
+    <!-- Storage & Breakdown -->
+    <string name="settings_storage_overview">Storage Breakdown</string>
+    <string name="settings_storage_imported">My Documents (Imported)</string>
+    <string name="settings_storage_cache">Offline Cached PDFs</string>
+    <string name="settings_storage_secure">Secure Vault (Encrypted)</string>
+    <string name="settings_storage_total_device">Total App Storage on Device</string>
+    <string name="settings_storage_drive">Google Drive Cloud Storage</string>
+    <string name="settings_storage_quota">Drive Quota: %1$s of %2$s used</string>
+    <string name="settings_cache_used_ratio">%1$s used of %2$s limit (%3$d%%)</string>
+    <string name="settings_cache_preset_label">Quick Cache Limit Presets</string>
+    <string name="settings_clear_cache_amount">Clear Evictable Cache (%1$s)</string>
+    <string name="settings_cache_empty">Cache is Empty (0 KB)</string>
+
+    <!-- Developer & About -->
+    <string name="about_developer_title">Meet the Developer</string>
+    <string name="about_developer_name">H.M. Ibrahim Toha Sarkar</string>
+    <string name="about_developer_role">Lead Android &amp; Software Engineer</string>
+    <string name="about_developer_bio">Passionate software craftsman building high-performance, cloud-first, and privacy-respecting Android applications with modern Kotlin &amp; Jetpack Compose.</string>
+    <string name="about_developer_email_label">Email Developer</string>
+    <string name="about_developer_github_label">GitHub: hmabirsarkar</string>
+    <string name="about_developer_feedback_label">Send Feedback / Inquiries</string>
+    <string name="about_developer_location">Location: Bangladesh</string>
+    <string name="about_app_specs">Application Details</string>
+    <string name="about_app_package">Package: %1$s</string>
+    <string name="about_app_version">Version: 1.0.0 (Build 1)</string>
+    <string name="about_architecture_tag">Clean Architecture • MVVM • StateFlow • Hilt</string>
+    <string name="about_features_title">Core Architectural Pillars</string>
+    <string name="about_feature_drive_title">☁️ Single Source of Truth</string>
+    <string name="about_feature_drive_desc">Google Drive API v3 handles sync under the least-privilege drive.file scope. All documents stay backed up safely.</string>
+    <string name="about_feature_offline_title">📱 100% Offline Resilience</string>
+    <string name="about_feature_offline_desc">Importing copies files to local sandbox. Reading, highlighting, and bookmarks work without internet connectivity.</string>
+    <string name="about_feature_anno_title">✏️ Non-Destructive Annotations</string>
+    <string name="about_feature_anno_desc">Annotations are stored in Room and synced as JSON sidecars. The original PDF is never touched unless you explicitly export an annotated copy.</string>
+    <string name="about_feature_security_title">🔒 Hardware Keystore Encryption</string>
+    <string name="about_feature_security_desc">Android Keystore AES-256-GCM protects personal documents. App Lock combines BiometricPrompt with salted PBKDF2 PIN.</string>
+    <string name="about_feature_translation_title">🌐 On-Device Translation</string>
+    <string name="about_feature_translation_desc">Offline English ↔ Bengali translation powered 100% locally by Google ML Kit with zero cloud leakage.</string>
+
+    <!-- Lock Screen -->
+    <string name="lock_title">PDF Library Locked</string>
+    <string name="lock_subtitle">Authenticate with biometrics or your PIN to continue</string>
+    <string name="lock_use_biometric">Use Biometrics</string>
+    <string name="lock_unlock">Unlock</string>
+    <string name="lock_enter_pin">Enter PIN</string>
+    <string name="lock_biometric_prompt_title">Unlock PDF Library</string>
+    <string name="lock_biometric_prompt_subtitle">Verify your identity to access your documents</string>
+    <string name="lock_biometric_negative">Use PIN</string>
+
+    <!-- Common & Sync Badges -->
+    <string name="common_back">Back</string>
+    <string name="common_ok">OK</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_delete">Delete</string>
+    <string name="common_close">Close</string>
+    <string name="sync_status_synced">Synced</string>
+    <string name="sync_status_pending">Pending</string>
+    <string name="sync_status_failed">Failed</string>
+    <string name="sync_status_drive_only">Drive</string>
+</resources>

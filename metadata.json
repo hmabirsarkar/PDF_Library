@@ -1,0 +1,6 @@
+{
+  "name": "PDF Library",
+  "description": "Cloud-first offline-capable PDF library with Google Drive sync, annotations, ML Kit English-Bengali translation, App Lock, and AES-256-GCM Secure Folder.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
