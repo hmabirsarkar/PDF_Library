@@ -24,7 +24,7 @@ import com.example.data.local.entity.SyncQueueEntity
         BookmarkEntity::class,
         SyncQueueEntity::class
     ],
-    version = 1,
+    version = 4,
     exportSchema = false
 )
 abstract class PdfLibraryDatabase : RoomDatabase() {

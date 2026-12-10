@@ -1,6 +1,5 @@
 package com.example.presentation.screens
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Card
@@ -32,22 +32,22 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.domain.model.PdfFile
+import com.example.presentation.components.AppHeader
+import com.example.presentation.components.EmptyState
 import com.example.presentation.components.PdfListItemCard
 import com.example.presentation.viewmodel.HomeUiState
 
@@ -65,121 +65,145 @@ fun HomeScreen(
     onOpenPdf: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        item {
-            OutlinedTextField(
-                value = uiState.searchQuery,
-                onValueChange = onSearchQueryChange,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("home_search_field"),
-                placeholder = { Text(stringResource(R.string.home_search_hint)) },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Filled.Search,
-                        contentDescription = stringResource(R.string.home_search_hint)
-                    )
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(18.dp)
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            AppHeader(
+                title = stringResource(R.string.nav_home),
+                showBack = false
             )
         }
-
-        if (uiState.searchQuery.isNotBlank()) {
-            items(uiState.searchResults, key = { it.id }) { pdf ->
-                PdfListItemCard(
-                    file = pdf,
-                    onClick = { onOpenPdf(pdf.id) },
-                    onToggleFavorite = {},
-                    onMoreClick = { onOpenPdf(pdf.id) }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            item {
+                OutlinedTextField(
+                    value = uiState.searchQuery,
+                    onValueChange = onSearchQueryChange,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("home_search_field"),
+                    placeholder = { Text(stringResource(R.string.home_search_hint)) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.Search,
+                            contentDescription = stringResource(R.string.home_search_hint)
+                        )
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(18.dp)
                 )
             }
-            if (uiState.searchResults.isEmpty()) {
-                item {
-                    EmptyStateCard()
+
+            if (uiState.searchQuery.isNotBlank()) {
+                items(uiState.searchResults, key = { it.id }) { pdf ->
+                    PdfListItemCard(
+                        file = pdf,
+                        onClick = { onOpenPdf(pdf.id) },
+                        onToggleFavorite = {},
+                        onMoreClick = { onOpenPdf(pdf.id) }
+                    )
                 }
-            }
-        } else {
-            item {
-                SyncStatusBanner(
-                    isConnected = uiState.account.isSignedIn && uiState.account.hasDriveAccess,
-                    pendingCount = uiState.pendingSyncCount,
-                    isSyncing = uiState.isSyncing,
-                    onActionClick = {
-                        if (uiState.account.isSignedIn && uiState.account.hasDriveAccess) {
-                            onSyncNowClick()
-                        } else {
-                            onGoogleDriveClick()
-                        }
+                if (uiState.searchResults.isEmpty()) {
+                    item {
+                        EmptyState(
+                            icon = Icons.Filled.Search,
+                            title = stringResource(R.string.home_empty_title),
+                            message = stringResource(R.string.home_empty_subtitle)
+                        )
                     }
-                )
-            }
-
-            item {
-                Text(
-                    text = stringResource(R.string.home_quick_access),
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    QuickAccessTile(
-                        title = stringResource(R.string.home_local_import),
-                        icon = Icons.Filled.FolderOpen,
-                        onClick = onLocalImportClick,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("home_local_import_card")
-                    )
-                    QuickAccessTile(
-                        title = stringResource(R.string.home_google_drive),
-                        icon = Icons.Filled.CloudDone,
-                        onClick = onGoogleDriveClick,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("home_google_drive_card")
+                }
+            } else {
+                item {
+                    SyncStatusBanner(
+                        isConnected = uiState.account.isSignedIn && uiState.account.hasDriveAccess,
+                        pendingCount = uiState.pendingSyncCount,
+                        isSyncing = uiState.isSyncing,
+                        onActionClick = {
+                            if (uiState.account.isSignedIn && uiState.account.hasDriveAccess) {
+                                onSyncNowClick()
+                            } else {
+                                onGoogleDriveClick()
+                            }
+                        }
                     )
                 }
-            }
 
-            if (uiState.favoriteFiles.isNotEmpty()) {
                 item {
                     Text(
-                        text = stringResource(R.string.home_favorites),
+                        text = stringResource(R.string.home_quick_access),
                         style = MaterialTheme.typography.titleMedium
                     )
                     Spacer(modifier = Modifier.height(10.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(uiState.favoriteFiles, key = { it.id }) { fav ->
-                            FavoriteChipCard(file = fav, onClick = { onOpenPdf(fav.id) })
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        QuickAccessTile(
+                            title = stringResource(R.string.home_local_import),
+                            icon = Icons.Filled.FolderOpen,
+                            onClick = onLocalImportClick,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("home_local_import_card")
+                        )
+                        QuickAccessTile(
+                            title = stringResource(R.string.home_google_drive),
+                            icon = Icons.Filled.CloudDone,
+                            onClick = onGoogleDriveClick,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("home_google_drive_card")
+                        )
+                    }
+                }
+
+                if (uiState.favoriteFiles.isNotEmpty()) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.home_favorites),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(uiState.favoriteFiles, key = { it.id }) { fav ->
+                                FavoriteChipCard(file = fav, onClick = { onOpenPdf(fav.id) })
+                            }
                         }
                     }
                 }
-            }
 
-            item {
-                Text(
-                    text = stringResource(R.string.home_recent_files),
-                    style = MaterialTheme.typography.titleMedium
-                )
-            }
-
-            if (uiState.recentFiles.isEmpty()) {
-                item { EmptyStateCard() }
-            } else {
-                items(uiState.recentFiles, key = { it.id }) { file ->
-                    PdfListItemCard(
-                        file = file,
-                        onClick = { onOpenPdf(file.id) },
-                        onToggleFavorite = {},
-                        onMoreClick = { onOpenPdf(file.id) }
+                item {
+                    Text(
+                        text = stringResource(R.string.home_recent_files),
+                        style = MaterialTheme.typography.titleMedium
                     )
+                }
+
+                if (uiState.recentFiles.isEmpty()) {
+                    item {
+                        EmptyState(
+                            icon = Icons.Filled.PictureAsPdf,
+                            title = stringResource(R.string.home_empty_title),
+                            message = stringResource(R.string.home_empty_subtitle),
+                            actionLabel = stringResource(R.string.home_local_import),
+                            onActionClick = onLocalImportClick
+                        )
+                    }
+                } else {
+                    items(uiState.recentFiles, key = { it.id }) { file ->
+                        PdfListItemCard(
+                            file = file,
+                            onClick = { onOpenPdf(file.id) },
+                            onToggleFavorite = {},
+                            onMoreClick = { onOpenPdf(file.id) }
+                        )
+                    }
                 }
             }
         }
@@ -326,44 +350,6 @@ private fun FavoriteChipCard(file: PdfFile, onClick: () -> Unit) {
             Text(
                 text = stringResource(R.string.page_number_label, file.lastReadPage + 1),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun EmptyStateCard() {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
-        shape = MaterialTheme.shapes.large
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Image(
-                painter = painterResource(id = R.drawable.img_empty_library_1796748334494),
-                contentDescription = stringResource(R.string.home_empty_title),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(150.dp)
-                    .clip(RoundedCornerShape(16.dp))
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = stringResource(R.string.home_empty_title),
-                style = MaterialTheme.typography.titleMedium
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.home_empty_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }

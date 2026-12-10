@@ -21,121 +21,170 @@ import androidx.compose.material.icons.filled.Cached
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.HelpOutline
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Pin
 import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.example.R
 import com.example.domain.model.AppLanguage
+import com.example.domain.model.AutoLockTimeout
+import com.example.domain.model.DriveQuotaResult
+import com.example.domain.model.StorageBreakdownResult
 import com.example.domain.model.ThemeMode
+import com.example.domain.usecase.CacheUnit
+import com.example.presentation.components.AppHeader
+import com.example.presentation.components.ErrorState
+import com.example.presentation.components.SectionCard
 import com.example.presentation.components.formatFileSize
+import com.example.presentation.security.BiometricHelper
 import com.example.presentation.viewmodel.SettingsUiState
-import kotlin.math.roundToLong
+import java.util.Locale
+
+private enum class LastMethodTarget {
+    BIOMETRIC,
+    PIN
+}
+
+private const val MB_BYTES = 1024L * 1024L
+private const val GB_BYTES = 1024L * 1024L * 1024L
 
 /**
- * Settings screen covering Appearance, English/Bengali Language, Notifications,
- * Storage & Sync (cache limit, breakdown, clear cache, Wi-Fi only), App Lock PIN,
- * About Developer & App, Privacy Policy, and Help & FAQ.
+ * Rebuilt Settings screen with every section inside a uniform [SectionCard]:
+ * 1. Appearance (System / Light / Dark)
+ * 2. Language (English / বাংলা)
+ * 3. Notifications (Sync notifications)
+ * 4. App Lock (Biometric switch, PIN switch, Change PIN when on, Auto-lock delay, short explanation)
+ * 5. Storage & Sync (Single-source breakdown, Drive about quota, custom 50 MB - 50 GB cache limit
+ *    with MB/GB dropdown & no presets/slider, usage progress bar, Clear offline cache dialog, Wi-Fi only)
+ * 6. About PDF Library (BuildConfig.VERSION_NAME)
+ * 7. Privacy Policy, Terms of Service, Help & FAQ, Check for Updates
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     uiState: SettingsUiState,
     onSetThemeMode: (ThemeMode) -> Unit,
     onSetLanguage: (AppLanguage) -> Unit,
     onSetNotifications: (Boolean) -> Unit,
-    onSetCacheLimitMb: (Long) -> Unit,
+    onSubmitCustomCacheLimit: (input: String, unit: CacheUnit, onDismissDialog: () -> Unit) -> Unit,
+    onClearCustomCacheError: () -> Unit,
+    onConfirmLowerCacheLimit: () -> Unit,
+    onDismissLowerCacheLimit: () -> Unit,
     onClearCache: () -> Unit,
     onSetWifiOnly: (Boolean) -> Unit,
     onSetAppLockEnabled: (Boolean) -> Unit,
-    onSavePin: (String) -> Unit,
-    onRefreshStorage: (() -> Unit)? = null,
+    onSetBiometricEnabled: (Boolean) -> Unit,
+    onSetAutoLockTimeout: (AutoLockTimeout) -> Unit,
+    onIsDisablingLastMethod: (turningOffBiometric: Boolean, turningOffPin: Boolean) -> Boolean,
+    onEnablePin: (pin: String, confirmPin: String, alsoEnableAppLock: Boolean, onResult: (Boolean, String?) -> Unit) -> Unit,
+    onDisablePinWithVerification: (currentPin: String, onResult: (Boolean) -> Unit) -> Unit,
+    onVerifyCurrentPin: (currentPin: String, onResult: (Boolean) -> Unit) -> Unit,
+    onRefreshStorage: () -> Unit,
     onCheckForUpdates: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    var showPinDialog by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val canBiometric = remember(context) { BiometricHelper.canAuthenticate(context) }
+
+    var showSetPinDialog by remember { mutableStateOf(false) }
+    var pendingEnableAppLockAfterPin by remember { mutableStateOf(false) }
+    var showVerifyCurrentToDisablePin by remember { mutableStateOf(false) }
+    var showVerifyCurrentToChangePin by remember { mutableStateOf(false) }
+    var lastMethodWarningTarget by remember { mutableStateOf<LastMethodTarget?>(null) }
+
+    var showClearCacheConfirmDialog by remember { mutableStateOf(false) }
+
     var showAboutDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var showTermsDialog by remember { mutableStateOf(false) }
     var showHelpDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        onRefreshStorage?.invoke()
+        onRefreshStorage()
     }
 
-    val currentCacheMb = (uiState.settings.cacheLimitBytes / (1024L * 1024L)).toFloat().coerceIn(100f, 2000f)
-    var sliderMb by remember(currentCacheMb) { mutableFloatStateOf(currentCacheMb) }
+    val transparentListColors = ListItemDefaults.colors(containerColor = Color.Transparent)
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        item {
-            Text(
-                text = stringResource(R.string.settings_title),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            AppHeader(
+                title = stringResource(R.string.settings_title),
+                showBack = false
             )
         }
-
-        // Appearance
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                shape = RoundedCornerShape(20.dp)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp)
-                ) {
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // 1. Appearance
+            item {
+                SectionCard {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(Icons.Filled.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Text(
-                            stringResource(R.string.settings_appearance),
+                            text = stringResource(R.string.settings_appearance),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -150,55 +199,51 @@ fun SettingsScreen(
                             onClick = { onSetThemeMode(ThemeMode.SYSTEM) },
                             label = {
                                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    Text(stringResource(R.string.settings_theme_system))
+                                    Text(stringResource(R.string.settings_theme_system), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("settings_theme_system")
                         )
                         FilterChip(
                             selected = uiState.settings.themeMode == ThemeMode.LIGHT,
                             onClick = { onSetThemeMode(ThemeMode.LIGHT) },
                             label = {
                                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    Text(stringResource(R.string.settings_theme_light))
+                                    Text(stringResource(R.string.settings_theme_light), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("settings_theme_light")
                         )
                         FilterChip(
                             selected = uiState.settings.themeMode == ThemeMode.DARK,
                             onClick = { onSetThemeMode(ThemeMode.DARK) },
                             label = {
                                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    Text(stringResource(R.string.settings_theme_dark))
+                                    Text(stringResource(R.string.settings_theme_dark), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("settings_theme_dark")
                         )
                     }
                 }
             }
-        }
 
-        // Language
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                shape = RoundedCornerShape(20.dp)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp)
-                ) {
+            // 2. Language
+            item {
+                SectionCard {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(Icons.Filled.Language, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Text(
-                            stringResource(R.string.settings_language),
+                            text = stringResource(R.string.settings_language),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -213,7 +258,7 @@ fun SettingsScreen(
                             onClick = { onSetLanguage(AppLanguage.ENGLISH) },
                             label = {
                                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    Text(stringResource(R.string.settings_lang_en))
+                                    Text(stringResource(R.string.settings_lang_en), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             },
                             modifier = Modifier
@@ -225,7 +270,7 @@ fun SettingsScreen(
                             onClick = { onSetLanguage(AppLanguage.BENGALI) },
                             label = {
                                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    Text(stringResource(R.string.settings_lang_bn))
+                                    Text(stringResource(R.string.settings_lang_bn), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             },
                             modifier = Modifier
@@ -235,36 +280,75 @@ fun SettingsScreen(
                     }
                 }
             }
-        }
 
-        // Notifications & Security
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                shape = RoundedCornerShape(20.dp)
-            ) {
-                Column {
+            // 3. Notifications (own SectionCard)
+            item {
+                SectionCard {
                     ListItem(
-                        headlineContent = { Text(stringResource(R.string.settings_notifications)) },
-                        leadingContent = { Icon(Icons.Filled.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                        colors = transparentListColors,
+                        headlineContent = {
+                            Text(
+                                text = stringResource(R.string.settings_notifications),
+                                fontWeight = FontWeight.Medium
+                            )
+                        },
+                        supportingContent = {
+                            Text(
+                                text = stringResource(R.string.settings_notifications_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        leadingContent = {
+                            Icon(Icons.Filled.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        },
                         trailingContent = {
                             Switch(
                                 checked = uiState.settings.notificationsEnabled,
-                                onCheckedChange = onSetNotifications
+                                onCheckedChange = onSetNotifications,
+                                modifier = Modifier.testTag("settings_notifications_switch")
                             )
                         }
                     )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                }
+            }
+
+            // 4. App Lock (Biometric switch, PIN switch, Change PIN only when PIN is on, Auto-lock time, explanation)
+            item {
+                val isPinActive = uiState.settings.pinEnabled && uiState.hasPinConfigured
+                val hasAnyMethod = uiState.settings.biometricEnabled || isPinActive
+
+                SectionCard {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Filled.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Text(
+                            text = stringResource(R.string.settings_app_lock_section),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.settings_app_lock_description),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // App Lock on launch switch
                     ListItem(
+                        colors = transparentListColors,
                         headlineContent = { Text(stringResource(R.string.settings_app_lock)) },
-                        leadingContent = { Icon(Icons.Filled.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                         trailingContent = {
                             Switch(
                                 checked = uiState.settings.appLockEnabled,
                                 onCheckedChange = { enabled ->
-                                    if (enabled && !uiState.hasPinConfigured) {
-                                        showPinDialog = true
+                                    if (enabled && !hasAnyMethod) {
+                                        pendingEnableAppLockAfterPin = true
+                                        showSetPinDialog = true
                                     } else {
                                         onSetAppLockEnabled(enabled)
                                     }
@@ -273,317 +357,943 @@ fun SettingsScreen(
                             )
                         }
                     )
+
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    // Biometric Unlock switch
                     ListItem(
-                        headlineContent = { Text(stringResource(R.string.settings_set_pin)) },
-                        trailingContent = { Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                        modifier = Modifier.clickable { showPinDialog = true }
+                        colors = transparentListColors,
+                        headlineContent = { Text(stringResource(R.string.settings_biometric_unlock)) },
+                        supportingContent = {
+                            Text(
+                                text = if (canBiometric) {
+                                    stringResource(R.string.settings_biometric_unlock_desc)
+                                } else {
+                                    stringResource(R.string.settings_biometric_unavailable)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        leadingContent = {
+                            Icon(Icons.Filled.Fingerprint, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        },
+                        trailingContent = {
+                            Switch(
+                                checked = uiState.settings.biometricEnabled && canBiometric,
+                                enabled = canBiometric,
+                                onCheckedChange = { enabled ->
+                                    if (enabled) {
+                                        onSetBiometricEnabled(true)
+                                    } else if (onIsDisablingLastMethod(true, false)) {
+                                        lastMethodWarningTarget = LastMethodTarget.BIOMETRIC
+                                    } else {
+                                        onSetBiometricEnabled(false)
+                                    }
+                                },
+                                modifier = Modifier.testTag("settings_biometric_switch")
+                            )
+                        }
                     )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    // PIN Lock switch
+                    ListItem(
+                        colors = transparentListColors,
+                        headlineContent = { Text(stringResource(R.string.settings_pin_unlock)) },
+                        supportingContent = {
+                            Text(
+                                text = stringResource(R.string.settings_pin_unlock_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        leadingContent = {
+                            Icon(Icons.Filled.Pin, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        },
+                        trailingContent = {
+                            Switch(
+                                checked = isPinActive,
+                                onCheckedChange = { enabled ->
+                                    if (enabled) {
+                                        pendingEnableAppLockAfterPin = false
+                                        showSetPinDialog = true
+                                    } else if (onIsDisablingLastMethod(false, true)) {
+                                        lastMethodWarningTarget = LastMethodTarget.PIN
+                                    } else {
+                                        showVerifyCurrentToDisablePin = true
+                                    }
+                                },
+                                modifier = Modifier.testTag("settings_pin_switch")
+                            )
+                        }
+                    )
+
+                    // Change PIN (ONLY when PIN is on)
+                    if (isPinActive) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        ListItem(
+                            colors = transparentListColors,
+                            headlineContent = { Text(stringResource(R.string.settings_change_pin)) },
+                            trailingContent = {
+                                Icon(
+                                    Icons.Filled.ChevronRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            },
+                            modifier = Modifier
+                                .clickable { showVerifyCurrentToChangePin = true }
+                                .testTag("settings_change_pin_row")
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    // Auto-lock time
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_auto_lock_label),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            FilterChip(
+                                selected = uiState.settings.autoLockTimeout == AutoLockTimeout.IMMEDIATELY,
+                                onClick = { onSetAutoLockTimeout(AutoLockTimeout.IMMEDIATELY) },
+                                label = {
+                                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                        Text(
+                                            stringResource(R.string.settings_auto_lock_immediately),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("settings_autolock_immediately")
+                            )
+                            FilterChip(
+                                selected = uiState.settings.autoLockTimeout == AutoLockTimeout.ONE_MINUTE,
+                                onClick = { onSetAutoLockTimeout(AutoLockTimeout.ONE_MINUTE) },
+                                label = {
+                                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                        Text(
+                                            stringResource(R.string.settings_auto_lock_1_min),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("settings_autolock_1m")
+                            )
+                            FilterChip(
+                                selected = uiState.settings.autoLockTimeout == AutoLockTimeout.FIVE_MINUTES,
+                                onClick = { onSetAutoLockTimeout(AutoLockTimeout.FIVE_MINUTES) },
+                                label = {
+                                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                        Text(
+                                            stringResource(R.string.settings_auto_lock_5_min),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("settings_autolock_5m")
+                            )
+                        }
+                    }
                 }
             }
-        }
 
-        // Storage & Sync
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                shape = RoundedCornerShape(20.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+            // 5. Storage & Sync
+            item {
+                val cacheLimitBytes = uiState.settings.cacheLimitBytes.coerceAtLeast(50L * MB_BYTES)
+                val cacheLimitLabel = formatCacheLimitLabel(cacheLimitBytes)
+                val breakdown = uiState.storageBreakdown
+                val driveQuota = uiState.driveQuota
+
+                SectionCard {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(Icons.Filled.Storage, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Text(
-                            stringResource(R.string.settings_storage_sync),
+                            text = stringResource(R.string.settings_storage_sync),
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // Storage Breakdown Detailed Card
-                    uiState.storageStats?.let { stats ->
-                        val cacheLimitBytes = uiState.settings.cacheLimitBytes.coerceAtLeast(100L * 1024 * 1024)
-                        val cacheProgress = (stats.localCacheBytes.toFloat() / cacheLimitBytes.toFloat()).coerceIn(0f, 1f)
-
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                            ),
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(14.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.settings_storage_overview),
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    Text(
-                                        text = formatFileSize(stats.totalLocalBytes),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                LinearProgressIndicator(
-                                    progress = { cacheProgress },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(8.dp)
-                                        .clip(RoundedCornerShape(4.dp)),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    trackColor = MaterialTheme.colorScheme.surfaceVariant
-                                )
-
-                                Spacer(modifier = Modifier.height(6.dp))
-
-                                Text(
-                                    text = stringResource(
-                                        R.string.settings_cache_used_ratio,
-                                        formatFileSize(stats.localCacheBytes),
-                                        formatFileSize(cacheLimitBytes),
-                                        (cacheProgress * 100).toInt()
-                                    ),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-
-                                Spacer(modifier = Modifier.height(12.dp))
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                // Detailed Storage Breakdown
-                                StorageStatRow(
-                                    icon = Icons.Filled.PictureAsPdf,
-                                    label = stringResource(R.string.settings_storage_imported),
-                                    value = formatFileSize(stats.localImportedBytes)
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                StorageStatRow(
-                                    icon = Icons.Filled.Cached,
-                                    label = stringResource(R.string.settings_storage_cache),
-                                    value = formatFileSize(stats.localCacheBytes)
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                StorageStatRow(
-                                    icon = Icons.Filled.Lock,
-                                    label = stringResource(R.string.settings_storage_secure),
-                                    value = formatFileSize(stats.encryptedSecureBytes)
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                StorageStatRow(
-                                    icon = Icons.Filled.CloudDone,
-                                    label = stringResource(R.string.settings_storage_drive),
-                                    value = formatFileSize(stats.driveUsageBytes)
-                                )
+                    when {
+                        uiState.isLoadingStorage && breakdown == null -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 20.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(28.dp))
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(14.dp))
-                    }
+                        breakdown is StorageBreakdownResult.Error -> {
+                            ErrorState(
+                                message = "${stringResource(R.string.settings_storage_error_title)}: ${breakdown.message}",
+                                onRetryClick = onRefreshStorage
+                            )
+                        }
 
-                    // Cache Limit Slider with clean smooth control (NO CLUTTERED DOTS)
-                    Text(
-                        text = stringResource(R.string.settings_cache_limit, sliderMb.roundToLong()),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium
-                    )
+                        breakdown is StorageBreakdownResult.Success -> {
+                            val usedCacheBytes = breakdown.offlineCacheBytes
+                            val cacheProgress = (usedCacheBytes.toFloat() / cacheLimitBytes.toFloat()).coerceIn(0f, 1f)
 
-                    Slider(
-                        value = sliderMb,
-                        onValueChange = { sliderMb = it },
-                        onValueChangeFinished = { onSetCacheLimitMb(sliderMb.roundToLong()) },
-                        valueRange = 100f..2000f,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(14.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.settings_storage_total_device),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            text = breakdown.totalFormatted,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.testTag("settings_storage_total_value")
+                                        )
+                                    }
 
-                    // Quick Cache Limit Preset Chips
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf(250L, 500L, 1000L, 2000L).forEach { presetMb ->
-                            val isSelected = sliderMb.roundToLong() in (presetMb - 30)..(presetMb + 30)
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = {
-                                    sliderMb = presetMb.toFloat()
-                                    onSetCacheLimitMb(presetMb)
-                                },
-                                label = {
-                                    Text(
-                                        text = if (presetMb >= 1000L) "${presetMb / 1000} GB" else "$presetMb MB",
-                                        style = MaterialTheme.typography.labelSmall
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                    Spacer(modifier = Modifier.height(10.dp))
+
+                                    StorageStatRow(
+                                        icon = Icons.Filled.PictureAsPdf,
+                                        label = stringResource(R.string.settings_storage_imported),
+                                        value = breakdown.importedFormatted
                                     )
-                                },
-                                modifier = Modifier.weight(1f)
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    StorageStatRow(
+                                        icon = Icons.Filled.Cached,
+                                        label = stringResource(R.string.settings_storage_cache),
+                                        value = breakdown.offlineCacheFormatted
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    StorageStatRow(
+                                        icon = Icons.Filled.Lock,
+                                        label = stringResource(R.string.settings_storage_secure),
+                                        value = breakdown.secureFolderFormatted
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    StorageStatRow(
+                                        icon = Icons.Filled.Image,
+                                        label = stringResource(R.string.settings_storage_thumbnails),
+                                        value = breakdown.thumbnailsFormatted
+                                    )
+
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                    Spacer(modifier = Modifier.height(10.dp))
+
+                                    val driveValueText = when (driveQuota) {
+                                        null, DriveQuotaResult.NotConnected ->
+                                            stringResource(R.string.settings_storage_drive_not_connected)
+                                        is DriveQuotaResult.Loaded -> {
+                                            if (driveQuota.limitFormatted != null) {
+                                                stringResource(
+                                                    R.string.settings_storage_drive_used_of,
+                                                    driveQuota.usedFormatted,
+                                                    driveQuota.limitFormatted
+                                                )
+                                            } else {
+                                                stringResource(
+                                                    R.string.settings_storage_drive_used_only,
+                                                    driveQuota.usedFormatted
+                                                )
+                                            }
+                                        }
+                                        is DriveQuotaResult.Error ->
+                                            stringResource(R.string.settings_storage_drive_unavailable)
+                                    }
+
+                                    StorageStatRow(
+                                        icon = Icons.Filled.CloudDone,
+                                        label = stringResource(R.string.settings_storage_drive),
+                                        value = driveValueText,
+                                        valueTag = "settings_drive_usage_value"
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            // Offline cache limit label
+                            Text(
+                                text = stringResource(R.string.settings_cache_limit_formatted, cacheLimitLabel),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.testTag("settings_cache_limit_text")
+                            )
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            // Used cache progress bar and text ("120 MB of 500 MB used")
+                            LinearProgressIndicator(
+                                progress = { cacheProgress },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(4.dp)),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant
+                            )
+
+                            Spacer(modifier = Modifier.height(6.dp))
+
+                            Text(
+                                text = stringResource(
+                                    R.string.settings_cache_used_of,
+                                    formatFileSize(usedCacheBytes),
+                                    cacheLimitLabel
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.testTag("settings_cache_used_text")
                             )
                         }
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    val evictableBytes = uiState.storageStats?.localCacheBytes ?: 0L
-                    OutlinedButton(
-                        onClick = onClearCache,
-                        enabled = evictableBytes > 0L,
+                    // Rule 8: Custom numeric input (50 MB – 50 GB) + MB/GB dropdown. No presets, no slider.
+                    val currentMb = cacheLimitBytes / MB_BYTES
+                    val defaultUnit = if (currentMb >= 1024L && currentMb % 1024L == 0L) CacheUnit.GB else CacheUnit.MB
+                    val defaultNumberText = if (defaultUnit == CacheUnit.GB) {
+                        (currentMb / 1024L).toString()
+                    } else {
+                        currentMb.toString()
+                    }
+                    var cacheInputText by remember(cacheLimitBytes) { mutableStateOf(defaultNumberText) }
+                    var cacheSelectedUnit by remember(cacheLimitBytes) { mutableStateOf(defaultUnit) }
+                    var unitDropdownExpanded by remember { mutableStateOf(false) }
+
+                    Text(
+                        text = stringResource(R.string.settings_cache_custom_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = cacheInputText,
+                            onValueChange = {
+                                cacheInputText = it
+                                onClearCustomCacheError()
+                            },
+                            label = { Text(stringResource(R.string.settings_cache_custom_hint)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            isError = uiState.customCacheValidationError != null,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("settings_custom_cache_input")
+                        )
+
+                        ExposedDropdownMenuBox(
+                            expanded = unitDropdownExpanded,
+                            onExpandedChange = { unitDropdownExpanded = it },
+                            modifier = Modifier.width(100.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = if (cacheSelectedUnit == CacheUnit.MB) {
+                                    stringResource(R.string.settings_cache_unit_mb)
+                                } else {
+                                    stringResource(R.string.settings_cache_unit_gb)
+                                },
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text(stringResource(R.string.settings_cache_unit_label)) },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = unitDropdownExpanded) },
+                                singleLine = true,
+                                modifier = Modifier
+                                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                    .testTag("settings_custom_cache_unit_dropdown")
+                            )
+                            ExposedDropdownMenu(
+                                expanded = unitDropdownExpanded,
+                                onDismissRequest = { unitDropdownExpanded = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.settings_cache_unit_mb)) },
+                                    onClick = {
+                                        cacheSelectedUnit = CacheUnit.MB
+                                        unitDropdownExpanded = false
+                                        onClearCustomCacheError()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.settings_cache_unit_gb)) },
+                                    onClick = {
+                                        cacheSelectedUnit = CacheUnit.GB
+                                        unitDropdownExpanded = false
+                                        onClearCustomCacheError()
+                                    }
+                                )
+                            }
+                        }
+
+                        Button(
+                            onClick = { onSubmitCustomCacheLimit(cacheInputText, cacheSelectedUnit) {} },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.testTag("settings_custom_cache_save_btn")
+                        ) {
+                            Text(stringResource(R.string.settings_cache_apply))
+                        }
+                    }
+
+                    uiState.customCacheValidationError?.let { errorMsg ->
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = errorMsg,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.testTag("settings_custom_cache_error")
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    val successBreakdown = breakdown as? StorageBreakdownResult.Success
+                    val evictableBytes = successBreakdown?.evictableBytes ?: 0L
+                    val totalCacheAndThumbBytes = if (successBreakdown != null) {
+                        successBreakdown.offlineCacheBytes + successBreakdown.thumbnailsBytes
+                    } else {
+                        0L
+                    }
+
+                    OutlinedButton(
+                        onClick = { showClearCacheConfirmDialog = true },
+                        enabled = evictableBytes > 0L,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_clear_cache_button"),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Icon(Icons.Filled.DeleteSweep, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (evictableBytes > 0L)
-                                stringResource(R.string.settings_clear_cache_amount, formatFileSize(evictableBytes))
-                            else
-                                stringResource(R.string.settings_cache_empty)
+                            text = when {
+                                evictableBytes > 0L -> stringResource(
+                                    R.string.settings_clear_offline_cache_amount,
+                                    formatFileSize(evictableBytes)
+                                )
+                                totalCacheAndThumbBytes > 0L -> stringResource(R.string.settings_cache_protected_only)
+                                else -> stringResource(R.string.settings_cache_empty)
+                            }
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
                     ListItem(
+                        colors = transparentListColors,
                         headlineContent = { Text(stringResource(R.string.settings_wifi_only)) },
+                        supportingContent = {
+                            Text(
+                                text = stringResource(R.string.settings_wifi_only_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        leadingContent = {
+                            Icon(Icons.Filled.Wifi, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        },
                         trailingContent = {
                             Switch(
                                 checked = uiState.settings.wifiOnlySync,
-                                onCheckedChange = onSetWifiOnly
+                                onCheckedChange = onSetWifiOnly,
+                                modifier = Modifier.testTag("settings_wifi_only_switch")
                             )
                         }
                     )
                 }
             }
-        }
 
-        // About, Privacy Policy, Help
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                shape = RoundedCornerShape(20.dp)
-            ) {
-                Column {
+            // 6. About PDF Library (BuildConfig.VERSION_NAME as source)
+            item {
+                SectionCard {
                     ListItem(
+                        colors = transparentListColors,
                         headlineContent = {
                             Text(
-                                stringResource(R.string.settings_about),
-                                fontWeight = FontWeight.Medium
-                            )
-                        },
-                        leadingContent = { Icon(Icons.Filled.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                        trailingContent = { Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                        modifier = Modifier.clickable { showAboutDialog = true }
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                    ListItem(
-                        headlineContent = {
-                            Text(
-                                stringResource(R.string.settings_privacy_policy),
-                                fontWeight = FontWeight.Medium
-                            )
-                        },
-                        leadingContent = { Icon(Icons.Filled.PrivacyTip, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                        trailingContent = { Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                        modifier = Modifier.clickable { showPrivacyDialog = true }
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                    ListItem(
-                        headlineContent = {
-                            Text(
-                                stringResource(R.string.settings_terms_of_service),
-                                fontWeight = FontWeight.Medium
-                            )
-                        },
-                        leadingContent = { Icon(Icons.Filled.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                        trailingContent = { Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                        modifier = Modifier.clickable { showTermsDialog = true }
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                    ListItem(
-                        headlineContent = {
-                            Text(
-                                stringResource(R.string.settings_help),
-                                fontWeight = FontWeight.Medium
-                            )
-                        },
-                        leadingContent = { Icon(Icons.Filled.HelpOutline, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                        trailingContent = { Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                        modifier = Modifier.clickable { showHelpDialog = true }
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                    ListItem(
-                        headlineContent = {
-                            Text(
-                                stringResource(R.string.settings_check_update),
+                                text = stringResource(R.string.settings_about),
                                 fontWeight = FontWeight.Medium
                             )
                         },
                         supportingContent = {
                             Text(
-                                stringResource(R.string.settings_current_version_label, com.example.BuildConfig.VERSION_NAME),
+                                text = stringResource(R.string.settings_about_subtitle, BuildConfig.VERSION_NAME),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         },
-                        leadingContent = { Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                        trailingContent = { Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                        modifier = Modifier.clickable { onCheckForUpdates?.invoke() }
+                        leadingContent = {
+                            Icon(Icons.Filled.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        },
+                        trailingContent = {
+                            Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        },
+                        modifier = Modifier
+                            .clickable { showAboutDialog = true }
+                            .testTag("settings_about_row")
+                    )
+                }
+            }
+
+            // 7. Privacy Policy, Terms of Service, Help & FAQ, Check for Updates
+            item {
+                SectionCard {
+                    ListItem(
+                        colors = transparentListColors,
+                        headlineContent = {
+                            Text(
+                                text = stringResource(R.string.settings_privacy_policy),
+                                fontWeight = FontWeight.Medium
+                            )
+                        },
+                        leadingContent = {
+                            Icon(Icons.Filled.PrivacyTip, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        },
+                        trailingContent = {
+                            Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        },
+                        modifier = Modifier
+                            .clickable { showPrivacyDialog = true }
+                            .testTag("settings_privacy_row")
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    ListItem(
+                        colors = transparentListColors,
+                        headlineContent = {
+                            Text(
+                                text = stringResource(R.string.settings_terms_of_service),
+                                fontWeight = FontWeight.Medium
+                            )
+                        },
+                        leadingContent = {
+                            Icon(Icons.Filled.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        },
+                        trailingContent = {
+                            Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        },
+                        modifier = Modifier
+                            .clickable { showTermsDialog = true }
+                            .testTag("settings_terms_row")
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    ListItem(
+                        colors = transparentListColors,
+                        headlineContent = {
+                            Text(
+                                text = stringResource(R.string.settings_help),
+                                fontWeight = FontWeight.Medium
+                            )
+                        },
+                        leadingContent = {
+                            Icon(Icons.Filled.HelpOutline, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        },
+                        trailingContent = {
+                            Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        },
+                        modifier = Modifier
+                            .clickable { showHelpDialog = true }
+                            .testTag("settings_help_row")
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    ListItem(
+                        colors = transparentListColors,
+                        headlineContent = {
+                            Text(
+                                text = stringResource(R.string.settings_check_update),
+                                fontWeight = FontWeight.Medium
+                            )
+                        },
+                        supportingContent = {
+                            Text(
+                                text = stringResource(R.string.settings_current_version_label, BuildConfig.VERSION_NAME),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        leadingContent = {
+                            Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        },
+                        trailingContent = {
+                            Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        },
+                        modifier = Modifier
+                            .clickable { onCheckForUpdates?.invoke() }
+                            .testTag("settings_check_update_row")
                     )
                 }
             }
         }
     }
 
-    // PIN Setup Dialog
-    if (showPinDialog) {
-        var pin by remember { mutableStateOf("") }
+    // Confirmation dialog when lowering cache limit below current cache usage
+    uiState.pendingLowerCacheLimitBytes?.let { newLimitBytes ->
+        val usedBytes = (uiState.storageBreakdown as? StorageBreakdownResult.Success)?.offlineCacheBytes ?: 0L
         AlertDialog(
-            onDismissRequest = { showPinDialog = false },
-            title = { Text(stringResource(R.string.settings_set_pin), fontWeight = FontWeight.Bold) },
+            onDismissRequest = onDismissLowerCacheLimit,
+            title = { Text(stringResource(R.string.cache_confirm_lower_title), fontWeight = FontWeight.Bold) },
             text = {
-                OutlinedTextField(
-                    value = pin,
-                    onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) pin = it },
-                    label = { Text(stringResource(R.string.settings_pin_hint)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    visualTransformation = PasswordVisualTransformation(),
-                    singleLine = true
+                Text(
+                    text = stringResource(
+                        R.string.cache_confirm_lower_message,
+                        formatCacheLimitLabel(newLimitBytes),
+                        formatFileSize(usedBytes)
+                    )
                 )
             },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        if (pin.length >= 4) {
-                            onSavePin(pin)
-                            showPinDialog = false
-                        }
-                    }
+                Button(
+                    onClick = onConfirmLowerCacheLimit,
+                    modifier = Modifier.testTag("settings_lower_cache_confirm_btn")
                 ) {
-                    Text(stringResource(R.string.reader_save))
+                    Text(stringResource(R.string.common_ok))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showPinDialog = false }) {
+                TextButton(onClick = onDismissLowerCacheLimit) {
                     Text(stringResource(R.string.common_cancel))
                 }
             }
         )
     }
 
-    // Modal Dialogs for About, Privacy Policy, and Help & FAQ
+    // Confirmation dialog for Clear Offline Cache (keeps Keep Offline & Drive files untouched)
+    if (showClearCacheConfirmDialog) {
+        val evictableBytes = (uiState.storageBreakdown as? StorageBreakdownResult.Success)?.evictableBytes ?: 0L
+        AlertDialog(
+            onDismissRequest = { showClearCacheConfirmDialog = false },
+            title = { Text(stringResource(R.string.cache_clear_dialog_title), fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    text = stringResource(
+                        R.string.cache_clear_dialog_message,
+                        formatFileSize(evictableBytes)
+                    )
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showClearCacheConfirmDialog = false
+                        onClearCache()
+                    },
+                    modifier = Modifier.testTag("settings_clear_cache_confirm_btn")
+                ) {
+                    Text(stringResource(R.string.settings_clear_offline_cache))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearCacheConfirmDialog = false }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
+        )
+    }
+
+    // Last unlock method confirmation warning
+    lastMethodWarningTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { lastMethodWarningTarget = null },
+            title = {
+                Text(
+                    text = stringResource(R.string.lock_last_method_warning_title),
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(text = stringResource(R.string.lock_last_method_warning_message))
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        lastMethodWarningTarget = null
+                        if (target == LastMethodTarget.BIOMETRIC) {
+                            onSetBiometricEnabled(false)
+                        } else {
+                            showVerifyCurrentToDisablePin = true
+                        }
+                    },
+                    modifier = Modifier.testTag("lock_last_method_confirm_btn")
+                ) {
+                    Text(stringResource(R.string.lock_last_method_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { lastMethodWarningTarget = null }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
+        )
+    }
+
+    // Set PIN (double-entry 4–6 digits)
+    if (showSetPinDialog) {
+        var newPin by remember { mutableStateOf("") }
+        var confirmPin by remember { mutableStateOf("") }
+        var errorMessage by remember { mutableStateOf<String?>(null) }
+        val lengthError = stringResource(R.string.pin_length_error)
+        val mismatchError = stringResource(R.string.pin_mismatch_error)
+
+        AlertDialog(
+            onDismissRequest = {
+                showSetPinDialog = false
+                pendingEnableAppLockAfterPin = false
+            },
+            title = { Text(stringResource(R.string.pin_setup_title), fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = newPin,
+                        onValueChange = {
+                            if (it.length <= 6 && it.all(Char::isDigit)) {
+                                newPin = it
+                                errorMessage = null
+                            }
+                        },
+                        label = { Text(stringResource(R.string.pin_enter_new)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("pin_setup_new_input")
+                    )
+                    OutlinedTextField(
+                        value = confirmPin,
+                        onValueChange = {
+                            if (it.length <= 6 && it.all(Char::isDigit)) {
+                                confirmPin = it
+                                errorMessage = null
+                            }
+                        },
+                        label = { Text(stringResource(R.string.pin_confirm_new)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("pin_setup_confirm_input")
+                    )
+                    if (!errorMessage.isNullOrBlank()) {
+                        Text(
+                            text = errorMessage!!,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        when {
+                            newPin.length !in 4..6 -> errorMessage = lengthError
+                            newPin != confirmPin -> errorMessage = mismatchError
+                            else -> {
+                                onEnablePin(newPin, confirmPin, pendingEnableAppLockAfterPin) { ok, err ->
+                                    if (ok) {
+                                        showSetPinDialog = false
+                                        pendingEnableAppLockAfterPin = false
+                                    } else {
+                                        errorMessage = err
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier.testTag("pin_setup_save_btn")
+                ) {
+                    Text(stringResource(R.string.reader_save))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showSetPinDialog = false
+                        pendingEnableAppLockAfterPin = false
+                    }
+                ) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
+        )
+    }
+
+    // Verify Current PIN to Disable PIN
+    if (showVerifyCurrentToDisablePin) {
+        var currentPin by remember { mutableStateOf("") }
+        var wrongPin by remember { mutableStateOf(false) }
+
+        AlertDialog(
+            onDismissRequest = { showVerifyCurrentToDisablePin = false },
+            title = { Text(stringResource(R.string.pin_enter_current_title), fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = stringResource(R.string.pin_enter_current_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = currentPin,
+                        onValueChange = {
+                            if (it.length <= 6 && it.all(Char::isDigit)) {
+                                currentPin = it
+                                wrongPin = false
+                            }
+                        },
+                        label = { Text(stringResource(R.string.settings_pin_hint)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("pin_verify_current_input")
+                    )
+                    if (wrongPin) {
+                        Text(
+                            text = stringResource(R.string.pin_incorrect_error),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDisablePinWithVerification(currentPin) { ok ->
+                            if (ok) {
+                                showVerifyCurrentToDisablePin = false
+                            } else {
+                                wrongPin = true
+                            }
+                        }
+                    },
+                    modifier = Modifier.testTag("pin_verify_confirm_btn")
+                ) {
+                    Text(stringResource(R.string.common_ok))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showVerifyCurrentToDisablePin = false }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
+        )
+    }
+
+    // Verify Current PIN before changing PIN
+    if (showVerifyCurrentToChangePin) {
+        var currentPin by remember { mutableStateOf("") }
+        var wrongPin by remember { mutableStateOf(false) }
+
+        AlertDialog(
+            onDismissRequest = { showVerifyCurrentToChangePin = false },
+            title = { Text(stringResource(R.string.pin_enter_current_title), fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = currentPin,
+                        onValueChange = {
+                            if (it.length <= 6 && it.all(Char::isDigit)) {
+                                currentPin = it
+                                wrongPin = false
+                            }
+                        },
+                        label = { Text(stringResource(R.string.settings_pin_hint)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (wrongPin) {
+                        Text(
+                            text = stringResource(R.string.pin_incorrect_error),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onVerifyCurrentPin(currentPin) { ok ->
+                            if (ok) {
+                                showVerifyCurrentToChangePin = false
+                                pendingEnableAppLockAfterPin = false
+                                showSetPinDialog = true
+                            } else {
+                                wrongPin = true
+                            }
+                        }
+                    }
+                ) {
+                    Text(stringResource(R.string.common_ok))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showVerifyCurrentToChangePin = false }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
+        )
+    }
+
+    // Modal Dialogs for About, Privacy Policy, Terms of Service, and Help & FAQ
     if (showAboutDialog) {
         AboutDeveloperDialog(
             language = uiState.settings.language,
@@ -617,7 +1327,8 @@ fun SettingsScreen(
 private fun StorageStatRow(
     icon: ImageVector,
     label: String,
-    value: String
+    value: String,
+    valueTag: String? = null
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -626,7 +1337,8 @@ private fun StorageStatRow(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.weight(1f)
         ) {
             Icon(
                 imageVector = icon,
@@ -637,14 +1349,31 @@ private fun StorageStatRow(
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
+        Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = value,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = if (valueTag != null) Modifier.testTag(valueTag) else Modifier
         )
+    }
+}
+
+private fun formatCacheLimitLabel(bytes: Long): String {
+    return if (bytes >= GB_BYTES) {
+        val gb = bytes.toDouble() / GB_BYTES.toDouble()
+        if (bytes % GB_BYTES == 0L) {
+            "${bytes / GB_BYTES} GB"
+        } else {
+            String.format(Locale.US, "%.1f GB", gb)
+        }
+    } else {
+        "${bytes / MB_BYTES} MB"
     }
 }

@@ -179,12 +179,17 @@ class SyncRepositoryImpl @Inject constructor(
         val remoteById = remoteFiles.associateBy { it.id }
         val localActive = pdfFileDao.getAllActiveSnapshot()
 
-        // If a previously synced file no longer exists on Google Drive, remove local copy & DB record
+        // If a previously synced file no longer exists on Google Drive, remove local copy, thumbnail & DB record
         for (local in localActive) {
             val remoteId = local.driveId ?: continue
             if (local.syncState == SyncState.SYNCED.name && remoteId !in remoteById) {
                 local.localPath?.let { runCatching { File(it).delete() } }
                 local.cachePath?.let { runCatching { File(it).delete() } }
+                local.thumbnailPath?.let { runCatching { File(it).delete() } }
+                runCatching {
+                    val thumbFile = cacheManager.allocateThumbnailFile(local.id)
+                    if (thumbFile.exists()) thumbFile.delete()
+                }
                 cacheManager.evictBitmapsForFile(local.id)
                 pdfFileDao.deleteById(local.id)
             }

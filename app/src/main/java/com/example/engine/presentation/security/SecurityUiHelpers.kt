@@ -1,6 +1,7 @@
 package com.example.presentation.security
 
 import android.app.Activity
+import android.content.Context
 import android.view.WindowManager
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
@@ -10,18 +11,37 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 
+enum class BiometricAvailability {
+    BIOMETRIC_STRONG,
+    DEVICE_CREDENTIAL,
+    UNAVAILABLE
+}
+
 /**
- * Triggers Android BiometricPrompt authentication on a [FragmentActivity].
+ * Triggers Android BiometricPrompt authentication on a [FragmentActivity]
+ * using BIOMETRIC_STRONG when enrolled, falling back to BIOMETRIC_STRONG or DEVICE_CREDENTIAL.
  */
 object BiometricHelper {
 
-    fun canAuthenticate(activity: FragmentActivity): Boolean {
-        val manager = BiometricManager.from(activity)
-        val result = manager.canAuthenticate(
-            BiometricManager.Authenticators.BIOMETRIC_STRONG or
-                BiometricManager.Authenticators.BIOMETRIC_WEAK
-        )
-        return result == BiometricManager.BIOMETRIC_SUCCESS
+    fun getAvailability(context: Context): BiometricAvailability {
+        val manager = BiometricManager.from(context)
+        if (manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
+            BiometricManager.BIOMETRIC_SUCCESS
+        ) {
+            return BiometricAvailability.BIOMETRIC_STRONG
+        }
+        if (manager.canAuthenticate(
+                BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                    BiometricManager.Authenticators.DEVICE_CREDENTIAL
+            ) == BiometricManager.BIOMETRIC_SUCCESS
+        ) {
+            return BiometricAvailability.DEVICE_CREDENTIAL
+        }
+        return BiometricAvailability.UNAVAILABLE
+    }
+
+    fun canAuthenticate(context: Context): Boolean {
+        return getAvailability(context) != BiometricAvailability.UNAVAILABLE
     }
 
     fun promptUnlock(
@@ -30,8 +50,14 @@ object BiometricHelper {
         subtitle: String,
         negativeButtonText: String,
         onSuccess: () -> Unit,
-        onUsePinFallback: () -> Unit
+        onErrorOrCancelled: () -> Unit = {}
     ) {
+        val availability = getAvailability(activity)
+        if (availability == BiometricAvailability.UNAVAILABLE) {
+            onErrorOrCancelled()
+            return
+        }
+
         val executor = ContextCompat.getMainExecutor(activity)
         val prompt = BiometricPrompt(
             activity,
@@ -42,16 +68,28 @@ object BiometricHelper {
                 }
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                    onUsePinFallback()
+                    onErrorOrCancelled()
                 }
             }
         )
-        val info = BiometricPrompt.PromptInfo.Builder()
+
+        val builder = BiometricPrompt.PromptInfo.Builder()
             .setTitle(title)
             .setSubtitle(subtitle)
-            .setNegativeButtonText(negativeButtonText)
-            .build()
-        prompt.authenticate(info)
+
+        if (availability == BiometricAvailability.BIOMETRIC_STRONG) {
+            builder
+                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                .setNegativeButtonText(negativeButtonText)
+        } else {
+            // Android forbids negativeButtonText when DEVICE_CREDENTIAL is included
+            builder.setAllowedAuthenticators(
+                BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                    BiometricManager.Authenticators.DEVICE_CREDENTIAL
+            )
+        }
+
+        prompt.authenticate(builder.build())
     }
 }
 

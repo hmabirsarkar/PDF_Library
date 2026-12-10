@@ -14,11 +14,13 @@ import com.example.domain.model.AuthAccount
 import com.example.domain.model.AppUpdateInfo
 import com.example.domain.model.UpdateState
 import com.example.domain.repository.AuthRepository
-import com.example.domain.repository.FolderRepository
+import com.example.domain.repository.SecurityRepository
 import com.example.domain.repository.SettingsRepository
 import com.example.domain.repository.SyncRepository
 import com.example.domain.usecase.ImportPdfUseCase
+import com.example.domain.usecase.ManageLockUseCase
 import com.example.engine.AppUpdateManager
+import com.example.engine.CacheManager
 import com.example.presentation.auth.GoogleDriveAuthHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -56,10 +58,12 @@ sealed interface MainEvent {
 @HiltViewModel
 class MainViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
+    private val securityRepository: SecurityRepository,
     private val authRepository: AuthRepository,
-    private val folderRepository: FolderRepository,
     private val syncRepository: SyncRepository,
     private val importPdfUseCase: ImportPdfUseCase,
+    private val manageLockUseCase: ManageLockUseCase,
+    private val cacheManager: CacheManager,
     private val googleDriveAuthHelper: GoogleDriveAuthHelper,
     private val appUpdateManager: AppUpdateManager
 ) : ViewModel(), DefaultLifecycleObserver {
@@ -75,7 +79,7 @@ class MainViewModel @Inject constructor(
     val events: SharedFlow<MainEvent> = _events.asSharedFlow()
 
     private val _pendingConsentEmail = MutableStateFlow<GoogleDriveAuthHelper.GoogleUserProfile?>(null)
-    private var wentToBackground = false
+    private var backgroundedAtMillis: Long? = null
 
     val uiState: StateFlow<MainUiState> = combine(
         settingsRepository.observeSettings(),
@@ -99,9 +103,14 @@ class MainViewModel @Inject constructor(
     init {
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
         viewModelScope.launch {
-            folderRepository.ensurePersonalDocumentsFolder()
-            val settings = settingsRepository.observeSettings().first()
-            if (settings.appLockEnabled) {
+            cacheManager.clearSecureTempFiles()
+            var settings = settingsRepository.observeSettings().first()
+            val hasPin = securityRepository.hasPinConfigured().first()
+            if (hasPin && !settings.pinEnabled && settings.appLockEnabled) {
+                settingsRepository.setPinEnabled(true)
+                settings = settings.copy(pinEnabled = true)
+            }
+            if (settings.appLockEnabled && (settings.biometricEnabled || (settings.pinEnabled && hasPin))) {
                 _isLocked.value = true
             }
             checkForUpdates(manual = false)
@@ -191,17 +200,17 @@ class MainViewModel @Inject constructor(
     }
 
     override fun onStop(owner: LifecycleOwner) {
-        wentToBackground = true
+        backgroundedAtMillis = System.currentTimeMillis()
     }
 
     override fun onStart(owner: LifecycleOwner) {
-        if (wentToBackground) {
-            wentToBackground = false
-            viewModelScope.launch {
-                val settings = settingsRepository.observeSettings().first()
-                if (settings.appLockEnabled) {
-                    _isLocked.value = true
-                }
+        val bgAt = backgroundedAtMillis ?: return
+        backgroundedAtMillis = null
+        val now = System.currentTimeMillis()
+        viewModelScope.launch {
+            val settings = settingsRepository.observeSettings().first()
+            if (manageLockUseCase.shouldLockAfterBackground(settings, bgAt, now)) {
+                _isLocked.value = true
             }
         }
     }

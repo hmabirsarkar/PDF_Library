@@ -14,8 +14,10 @@ import com.example.data.local.toEntity
 import com.example.data.remote.DriveClient
 import com.example.domain.model.AppFailure
 import com.example.domain.model.AppResult
+import com.example.domain.model.DriveQuotaResult
 import com.example.domain.model.PdfFile
 import com.example.domain.model.QueueStatus
+import com.example.domain.model.StorageBreakdownResult
 import com.example.domain.model.StorageStats
 import com.example.domain.model.SyncOperation
 import com.example.domain.model.SyncState
@@ -139,6 +141,7 @@ class PdfRepositoryImpl @Inject constructor(
                 folderId = folderId,
                 isFavorite = false,
                 isOffline = true,
+                isSecure = encryptInSecureFolder,
                 isEncrypted = encryptInSecureFolder,
                 syncState = if (encryptInSecureFolder) SyncState.SYNCED else SyncState.PENDING,
                 lastOpenedAt = now,
@@ -187,6 +190,9 @@ class PdfRepositoryImpl @Inject constructor(
                 updatedAt = System.currentTimeMillis()
             )
         )
+        if (newFav && entity.localPath.isNullOrBlank() && entity.cachePath.isNullOrBlank()) {
+            autoCachePriorityFiles()
+        }
         AppResult.Success(Unit)
     }
 
@@ -244,6 +250,11 @@ class PdfRepositoryImpl @Inject constructor(
             ?: return@withContext AppResult.Error(AppFailure.NotFound("PDF not found"))
         entity.localPath?.let { runCatching { File(it).delete() } }
         entity.cachePath?.let { runCatching { File(it).delete() } }
+        entity.thumbnailPath?.let { runCatching { File(it).delete() } }
+        runCatching {
+            val thumbFile = cacheManager.allocateThumbnailFile(fileId)
+            if (thumbFile.exists()) thumbFile.delete()
+        }
         cacheManager.evictBitmapsForFile(fileId)
 
         if (!entity.driveId.isNullOrBlank()) {
@@ -317,6 +328,7 @@ class PdfRepositoryImpl @Inject constructor(
                 folderId = sourceEntity.folderId,
                 isFavorite = false,
                 isOffline = true,
+                isSecure = false,
                 isEncrypted = false,
                 syncState = SyncState.PENDING,
                 lastOpenedAt = now,
@@ -336,11 +348,35 @@ class PdfRepositoryImpl @Inject constructor(
             val entity = pdfFileDao.getById(fileId)
                 ?: return@withContext AppResult.Error(AppFailure.NotFound("PDF record not found"))
 
-            if (entity.isEncrypted) {
-                val encPath = entity.localPath
-                    ?: return@withContext AppResult.Error(AppFailure.NotFound("Encrypted PDF file missing"))
-                val encFile = File(encPath)
-                if (!encFile.exists()) {
+            if (entity.isSecure || entity.isEncrypted) {
+                var encPath = entity.localPath
+                var encFile = encPath?.let { File(it) }
+                if (!entity.isEncrypted && entity.isSecure) {
+                    val plainSource = listOfNotNull(entity.localPath, entity.cachePath)
+                        .map { File(it) }
+                        .firstOrNull { it.exists() }
+                        ?: return@withContext AppResult.Error(AppFailure.NotFound("Secure PDF file missing"))
+                    val targetEncFile = cacheManager.allocateSecureFile(entity.id)
+                    runCatching {
+                        encryptionHelper.encryptFile(plainSource, targetEncFile)
+                        plainSource.delete()
+                        pdfFileDao.update(
+                            entity.copy(
+                                isSecure = true,
+                                isEncrypted = true,
+                                localPath = targetEncFile.absolutePath,
+                                cachePath = null,
+                                updatedAt = System.currentTimeMillis()
+                            )
+                        )
+                    }.getOrElse {
+                        return@withContext AppResult.Error(AppFailure.Encryption("Unable to encrypt Secure Folder PDF", it))
+                    }
+                    encFile = targetEncFile
+                    encPath = targetEncFile.absolutePath
+                }
+
+                if (encFile == null || !encFile.exists()) {
                     return@withContext AppResult.Error(AppFailure.NotFound("Encrypted PDF missing on disk"))
                 }
                 val temp = cacheManager.allocateSecureTempFile(entity.id)
@@ -394,16 +430,23 @@ class PdfRepositoryImpl @Inject constructor(
 
     override suspend fun clearEvictableCache(): AppResult<Long> = withContext(Dispatchers.IO) {
         val active = pdfFileDao.getAllActiveSnapshot().map { it.toDomain() }
-        var freed = 0L
+        val protectedCachePaths = active
+            .filter { it.isOffline || !it.isSafelyUploaded }
+            .mapNotNull { it.cachePath }
+            .toSet()
+
+        val freed = cacheManager.clearEvictableFiles(protectedCachePaths)
         for (file in active) {
-            val cache = file.cachePath?.let { File(it) } ?: continue
-            // Never delete local-only files not safely uploaded to Drive
-            if (!file.isSafelyUploaded || file.isOffline) continue
-            if (cache.exists()) {
-                freed += cache.length()
-                cache.delete()
+            val clearCachePath = !file.isOffline && file.isSafelyUploaded && file.cachePath != null
+            val clearThumbPath = file.thumbnailPath != null && !File(file.thumbnailPath).exists()
+            if (clearCachePath || clearThumbPath) {
+                pdfFileDao.update(
+                    file.copy(
+                        cachePath = if (clearCachePath) null else file.cachePath,
+                        thumbnailPath = if (clearThumbPath) null else file.thumbnailPath
+                    ).toEntity()
+                )
             }
-            pdfFileDao.update(file.copy(cachePath = null).toEntity())
         }
         AppResult.Success(freed)
     }
@@ -426,6 +469,161 @@ class PdfRepositoryImpl @Inject constructor(
             pdfFileDao.update(candidate.copy(cachePath = null).toEntity())
         }
         AppResult.Success(freed)
+    }
+
+    override suspend fun autoCachePriorityFiles(): AppResult<Int> = withContext(Dispatchers.IO) {
+        if (!isNetworkAvailable()) return@withContext AppResult.Success(0)
+        val account = authRepository.observeAccount().first()
+        if (!account.isSignedIn || !account.hasDriveAccess) return@withContext AppResult.Success(0)
+
+        val settings = settingsRepository.observeSettings().first()
+        val active = pdfFileDao.getAllActiveSnapshot().map { it.toDomain() }
+        val toCache = evictCacheUseCase.selectCandidatesForAutoCache(
+            files = active,
+            cacheLimitBytes = settings.cacheLimitBytes,
+            recentAutoCacheCount = 10
+        )
+
+        var cachedCount = 0
+        for (file in toCache) {
+            val driveId = file.driveId ?: continue
+            val cacheFile = cacheManager.allocateCacheFile(file.id)
+            if (driveClient.downloadPdf(driveId, cacheFile) is AppResult.Success) {
+                val pageCount = pdfiumEngine.getPageCount(cacheFile).getOrNull() ?: file.pageCount
+                pdfFileDao.update(
+                    file.copy(
+                        cachePath = cacheFile.absolutePath,
+                        pageCount = pageCount,
+                        updatedAt = System.currentTimeMillis()
+                    ).toEntity()
+                )
+                cachedCount++
+            }
+        }
+        enforceCachePolicy()
+        AppResult.Success(cachedCount)
+    }
+
+    override suspend fun getStorageBreakdown(): StorageBreakdownResult = withContext(Dispatchers.IO) {
+        runCatching {
+            val allDbFiles = pdfFileDao.getAllActiveSnapshot() + pdfFileDao.getTrashSnapshot()
+            val visitedPaths = mutableSetOf<String>()
+
+            // 1. Imported PDFs on this phone (all local PDFs, excluding secure files)
+            var imported = cacheManager.directorySizeBytes(cacheManager.importedDir)
+            cacheManager.importedDir.walkTopDown().filter { it.isFile }.forEach {
+                visitedPaths.add(it.absolutePath)
+            }
+            for (entity in allDbFiles) {
+                if (!entity.isSecure && !entity.isEncrypted) {
+                    entity.localPath?.let { path ->
+                        val f = File(path)
+                        if (f.exists() && f.isFile && visitedPaths.add(f.absolutePath)) {
+                            imported += f.length()
+                        }
+                    }
+                }
+            }
+
+            // 2. Offline cache (files counted against the cache limit: is_offline or auto-cached in cacheDir)
+            var cached = cacheManager.directorySizeBytes(cacheManager.cacheDir)
+            cacheManager.cacheDir.walkTopDown().filter { it.isFile }.forEach {
+                visitedPaths.add(it.absolutePath)
+            }
+            for (entity in allDbFiles) {
+                if (!entity.isSecure && !entity.isEncrypted) {
+                    entity.cachePath?.let { path ->
+                        val f = File(path)
+                        if (f.exists() && f.isFile && visitedPaths.add(f.absolutePath)) {
+                            cached += f.length()
+                        }
+                    }
+                }
+            }
+
+            // 3. Secure Folder (encrypted files)
+            var secure = cacheManager.directorySizeBytes(cacheManager.secureDir)
+            cacheManager.secureDir.walkTopDown().filter { it.isFile }.forEach {
+                visitedPaths.add(it.absolutePath)
+            }
+            for (entity in allDbFiles) {
+                if (entity.isSecure || entity.isEncrypted) {
+                    entity.localPath?.let { path ->
+                        val f = File(path)
+                        if (f.exists() && f.isFile && visitedPaths.add(f.absolutePath)) {
+                            secure += f.length()
+                        }
+                    }
+                }
+            }
+
+            // 4. Thumbnails
+            var thumbnails = cacheManager.directorySizeBytes(cacheManager.thumbnailsDir)
+            cacheManager.thumbnailsDir.walkTopDown().filter { it.isFile }.forEach {
+                visitedPaths.add(it.absolutePath)
+            }
+            for (entity in allDbFiles) {
+                entity.thumbnailPath?.let { path ->
+                    val f = File(path)
+                    if (f.exists() && f.isFile && visitedPaths.add(f.absolutePath)) {
+                        thumbnails += f.length()
+                    }
+                }
+            }
+
+            val total = imported + cached + secure + thumbnails
+
+            val protectedCachePaths = pdfFileDao.getAllActiveSnapshot()
+                .map { it.toDomain() }
+                .filter { it.isOffline || !it.isSafelyUploaded }
+                .mapNotNull { it.cachePath }
+                .toSet()
+
+            val evictableCacheDirBytes = cacheManager.cacheDir.listFiles()
+                ?.filter { it.isFile && it.absolutePath !in protectedCachePaths }
+                ?.sumOf { it.length() } ?: 0L
+            val evictableTotal = evictableCacheDirBytes + thumbnails
+
+            StorageBreakdownResult.Success(
+                importedBytes = imported,
+                offlineCacheBytes = cached,
+                secureFolderBytes = secure,
+                thumbnailsBytes = thumbnails,
+                totalBytes = total,
+                importedFormatted = formatBytes(imported),
+                offlineCacheFormatted = formatBytes(cached),
+                secureFolderFormatted = formatBytes(secure),
+                thumbnailsFormatted = formatBytes(thumbnails),
+                totalFormatted = formatBytes(total),
+                evictableBytes = evictableTotal,
+                evictableFormatted = formatBytes(evictableTotal)
+            )
+        }.getOrElse { error ->
+            StorageBreakdownResult.Error(error.localizedMessage ?: "Storage breakdown calculation failed")
+        }
+    }
+
+    override suspend fun getDriveQuota(): DriveQuotaResult = withContext(Dispatchers.IO) {
+        val account = authRepository.observeAccount().first()
+        if (!account.isSignedIn || !account.hasDriveAccess) {
+            return@withContext DriveQuotaResult.NotConnected
+        }
+        if (!isNetworkAvailable()) {
+            return@withContext DriveQuotaResult.Error("Offline — Drive quota unavailable")
+        }
+        when (val quotaRes = driveClient.fetchStorageQuota()) {
+            is AppResult.Success -> {
+                val used = quotaRes.data.first
+                val limit = quotaRes.data.second
+                DriveQuotaResult.Loaded(
+                    usedBytes = used,
+                    limitBytes = limit,
+                    usedFormatted = formatBytes(used),
+                    limitFormatted = limit?.let { formatBytes(it) }
+                )
+            }
+            is AppResult.Error -> DriveQuotaResult.Error(quotaRes.failure.message)
+        }
     }
 
     override suspend fun getStorageStats(): AppResult<StorageStats> = withContext(Dispatchers.IO) {
@@ -459,6 +657,25 @@ class PdfRepositoryImpl @Inject constructor(
         )
     }
 
+    override suspend fun clearSecureFolder(): AppResult<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val allRows = pdfFileDao.getAllActiveSnapshot() + pdfFileDao.getTrashSnapshot()
+            val secureRows = allRows.filter { it.isSecure || it.isEncrypted }
+            for (row in secureRows) {
+                row.localPath?.let { runCatching { File(it).delete() } }
+                row.cachePath?.let { runCatching { File(it).delete() } }
+                row.thumbnailPath?.let { runCatching { File(it).delete() } }
+                cacheManager.evictBitmapsForFile(row.id)
+                pdfFileDao.deleteById(row.id)
+            }
+            cacheManager.secureDir.listFiles()?.forEach { runCatching { it.delete() } }
+            cacheManager.clearSecureTempFiles()
+        }.fold(
+            onSuccess = { AppResult.Success(Unit) },
+            onFailure = { AppResult.Error(AppFailure.Storage("Failed to clear Secure Folder", it)) }
+        )
+    }
+
     private fun resolveDisplayName(uri: Uri): String? {
         val cursor = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
         return cursor?.use {
@@ -477,5 +694,15 @@ class PdfRepositoryImpl @Inject constructor(
         val network = cm.activeNetwork ?: return false
         val caps = cm.getNetworkCapabilities(network) ?: return false
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    private fun formatBytes(bytes: Long): String {
+        if (bytes <= 0L) return "0 KB"
+        val kb = bytes / 1024.0
+        if (kb < 1024.0) return String.format(java.util.Locale.US, "%.0f KB", kb)
+        val mb = kb / 1024.0
+        if (mb < 1024.0) return String.format(java.util.Locale.US, "%.1f MB", mb)
+        val gb = mb / 1024.0
+        return String.format(java.util.Locale.US, "%.2f GB", gb)
     }
 }

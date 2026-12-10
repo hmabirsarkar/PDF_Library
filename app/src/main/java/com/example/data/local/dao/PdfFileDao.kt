@@ -13,28 +13,28 @@ import kotlinx.coroutines.flow.Flow
  */
 @Dao
 interface PdfFileDao {
-    @Query("SELECT * FROM pdf_files WHERE deleted_at IS NULL AND is_encrypted = 0 AND ((:folderId IS NULL AND folder_id IS NULL) OR folder_id = :folderId) ORDER BY updated_at DESC")
+    @Query("SELECT * FROM pdf_files WHERE deleted_at IS NULL AND is_secure = 0 AND is_encrypted = 0 AND ((:folderId IS NULL AND folder_id IS NULL) OR folder_id = :folderId) ORDER BY updated_at DESC")
     fun observeByFolder(folderId: String?): Flow<List<PdfFileEntity>>
 
-    @Query("SELECT * FROM pdf_files WHERE deleted_at IS NULL AND is_encrypted = 0 ORDER BY updated_at DESC")
+    @Query("SELECT * FROM pdf_files WHERE deleted_at IS NULL AND is_secure = 0 AND is_encrypted = 0 ORDER BY updated_at DESC")
     fun observeAllActive(): Flow<List<PdfFileEntity>>
 
-    @Query("SELECT * FROM pdf_files WHERE deleted_at IS NULL AND is_encrypted = 0 AND last_opened_at IS NOT NULL ORDER BY last_opened_at DESC LIMIT :limit")
+    @Query("SELECT * FROM pdf_files WHERE deleted_at IS NULL AND is_secure = 0 AND is_encrypted = 0 AND last_opened_at IS NOT NULL ORDER BY last_opened_at DESC LIMIT :limit")
     fun observeRecent(limit: Int): Flow<List<PdfFileEntity>>
 
-    @Query("SELECT * FROM pdf_files WHERE deleted_at IS NULL AND is_encrypted = 0 AND is_favorite = 1 ORDER BY updated_at DESC")
+    @Query("SELECT * FROM pdf_files WHERE deleted_at IS NULL AND is_secure = 0 AND is_encrypted = 0 AND is_favorite = 1 ORDER BY updated_at DESC")
     fun observeFavorites(): Flow<List<PdfFileEntity>>
 
     @Query("SELECT * FROM pdf_files WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC")
     fun observeTrash(): Flow<List<PdfFileEntity>>
 
-    @Query("SELECT * FROM pdf_files WHERE deleted_at IS NULL AND is_encrypted = 1 ORDER BY updated_at DESC")
+    @Query("SELECT * FROM pdf_files WHERE deleted_at IS NULL AND (is_secure = 1 OR is_encrypted = 1) ORDER BY updated_at DESC")
     fun observeEncrypted(): Flow<List<PdfFileEntity>>
 
     @Query(
         """
         SELECT * FROM pdf_files
-        WHERE deleted_at IS NULL AND is_encrypted = 0
+        WHERE deleted_at IS NULL AND is_secure = 0 AND is_encrypted = 0
           AND (title LIKE '%' || :query || '%' OR extracted_text LIKE '%' || :query || '%')
         ORDER BY updated_at DESC
         """

@@ -398,9 +398,7 @@ class ReaderViewModel @Inject constructor(
     }
 
     override fun onCleared() {
-        if (uiState.value.pdfFile?.isEncrypted == true) {
-            cacheManager.clearSecureTempFiles()
-        }
+        cacheManager.clearSecureTempFiles()
         super.onCleared()
     }
 }

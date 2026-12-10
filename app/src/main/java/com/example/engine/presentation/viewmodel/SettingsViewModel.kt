@@ -7,13 +7,22 @@ import androidx.lifecycle.viewModelScope
 import com.example.domain.model.AppLanguage
 import com.example.domain.model.AppResult
 import com.example.domain.model.AppSettings
-import com.example.domain.model.StorageStats
+import com.example.domain.model.AutoLockTimeout
+import com.example.domain.model.DriveQuotaResult
+import com.example.domain.model.StorageBreakdownResult
 import com.example.domain.model.ThemeMode
 import com.example.domain.repository.PdfRepository
 import com.example.domain.repository.SecurityRepository
 import com.example.domain.repository.SettingsRepository
 import com.example.domain.repository.TranslationRepository
+import com.example.domain.usecase.CacheLimitValidationResult
+import com.example.domain.usecase.CacheUnit
+import com.example.domain.usecase.GetDriveQuotaUseCase
+import com.example.domain.usecase.ManageLockUseCase
+import com.example.domain.usecase.StorageBreakdownUseCase
+import com.example.domain.usecase.ValidateCacheLimitUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -21,14 +30,29 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+private data class StorageSettingsSlice(
+    val isLoading: Boolean = true,
+    val breakdown: StorageBreakdownResult? = null,
+    val driveQuota: DriveQuotaResult? = null,
+    val pendingLowerCacheLimitBytes: Long? = null,
+    val customCacheValidationError: String? = null
+)
 
 data class SettingsUiState(
     val settings: AppSettings = AppSettings(),
     val hasPinConfigured: Boolean = false,
-    val storageStats: StorageStats? = null,
+    val secureFileCount: Int = 0,
+    val isLoadingStorage: Boolean = true,
+    val storageBreakdown: StorageBreakdownResult? = null,
+    val driveQuota: DriveQuotaResult? = null,
+    val pendingLowerCacheLimitBytes: Long? = null,
+    val customCacheValidationError: String? = null,
     val isBengaliModelReady: Boolean = false,
     val isDownloadingModel: Boolean = false
 )
@@ -38,18 +62,23 @@ sealed interface SettingsEvent {
 }
 
 /**
- * ViewModel for Settings: theme, English/Bengali runtime locale, cache limit, Wi-Fi sync,
- * App Lock + PIN setup, and ML Kit offline model download.
+ * ViewModel for Settings: theme, English/Bengali runtime locale, cache limit presets & custom input,
+ * unified StorageBreakdownUseCase + Drive quota, Wi-Fi sync, independent Biometric & PIN lock settings,
+ * Auto-Lock timeout, and ML Kit offline model download.
  */
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val securityRepository: SecurityRepository,
     private val pdfRepository: PdfRepository,
-    private val translationRepository: TranslationRepository
+    private val translationRepository: TranslationRepository,
+    private val manageLockUseCase: ManageLockUseCase,
+    private val storageBreakdownUseCase: StorageBreakdownUseCase,
+    private val getDriveQuotaUseCase: GetDriveQuotaUseCase,
+    private val validateCacheLimitUseCase: ValidateCacheLimitUseCase
 ) : ViewModel() {
 
-    private val _storageStats = MutableStateFlow<StorageStats?>(null)
+    private val _storageState = MutableStateFlow(StorageSettingsSlice())
     private val _bengaliReady = MutableStateFlow(false)
     private val _downloadingModel = MutableStateFlow(false)
     private val _events = MutableSharedFlow<SettingsEvent>()
@@ -58,14 +87,27 @@ class SettingsViewModel @Inject constructor(
     val uiState: StateFlow<SettingsUiState> = combine(
         settingsRepository.observeSettings(),
         securityRepository.hasPinConfigured(),
-        _storageStats,
+        pdfRepository.observeEncryptedPdfs().map { it.size },
+        _storageState,
         _bengaliReady,
         _downloadingModel
-    ) { settings, hasPin, stats, bnReady, downloading ->
+    ) { values ->
+        val settings = values[0] as AppSettings
+        val hasPin = values[1] as Boolean
+        val secureCount = values[2] as Int
+        val storage = values[3] as StorageSettingsSlice
+        val bnReady = values[4] as Boolean
+        val downloading = values[5] as Boolean
+
         SettingsUiState(
             settings = settings,
             hasPinConfigured = hasPin,
-            storageStats = stats,
+            secureFileCount = secureCount,
+            isLoadingStorage = storage.isLoading,
+            storageBreakdown = storage.breakdown,
+            driveQuota = storage.driveQuota,
+            pendingLowerCacheLimitBytes = storage.pendingLowerCacheLimitBytes,
+            customCacheValidationError = storage.customCacheValidationError,
             isBengaliModelReady = bnReady,
             isDownloadingModel = downloading
         )
@@ -81,9 +123,22 @@ class SettingsViewModel @Inject constructor(
 
     fun refreshInfo() {
         viewModelScope.launch {
-            pdfRepository.getStorageStats().onSuccess { _storageStats.value = it }
-            translationRepository.isModelDownloaded(AppLanguage.BENGALI)
-                .onSuccess { _bengaliReady.value = it }
+            _storageState.update { it.copy(isLoading = true) }
+            val breakdownDeferred = async { storageBreakdownUseCase() }
+            val quotaDeferred = async { getDriveQuotaUseCase() }
+            val modelDeferred = async { translationRepository.isModelDownloaded(AppLanguage.BENGALI) }
+
+            val breakdown = breakdownDeferred.await()
+            val quota = quotaDeferred.await()
+            modelDeferred.await().onSuccess { _bengaliReady.value = it }
+
+            _storageState.update {
+                it.copy(
+                    isLoading = false,
+                    breakdown = breakdown,
+                    driveQuota = quota
+                )
+            }
         }
     }
 
@@ -98,9 +153,48 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun setCacheLimitMb(megabytes: Long) {
+    fun submitCustomCacheLimit(
+        input: String,
+        unit: CacheUnit,
+        onDismissCustomDialog: () -> Unit
+    ) {
+        when (val validation = validateCacheLimitUseCase(input, unit)) {
+            is CacheLimitValidationResult.Invalid -> {
+                val isBn = uiState.value.settings.language == AppLanguage.BENGALI
+                _storageState.update {
+                    it.copy(customCacheValidationError = if (isBn) validation.errorBn else validation.errorEn)
+                }
+            }
+            is CacheLimitValidationResult.Valid -> {
+                _storageState.update { it.copy(customCacheValidationError = null) }
+                onDismissCustomDialog()
+                val currentUsage = (_storageState.value.breakdown as? StorageBreakdownResult.Success)?.offlineCacheBytes ?: 0L
+                if (validation.bytes < currentUsage) {
+                    _storageState.update { it.copy(pendingLowerCacheLimitBytes = validation.bytes) }
+                } else {
+                    applyCacheLimitBytes(validation.bytes)
+                }
+            }
+        }
+    }
+
+    fun clearCustomCacheValidationError() {
+        _storageState.update { it.copy(customCacheValidationError = null) }
+    }
+
+    fun confirmLowerCacheLimit() {
+        val target = _storageState.value.pendingLowerCacheLimitBytes ?: return
+        _storageState.update { it.copy(pendingLowerCacheLimitBytes = null) }
+        applyCacheLimitBytes(target)
+    }
+
+    fun dismissLowerCacheLimitConfirmation() {
+        _storageState.update { it.copy(pendingLowerCacheLimitBytes = null) }
+    }
+
+    private fun applyCacheLimitBytes(bytes: Long) {
         viewModelScope.launch {
-            settingsRepository.setCacheLimitBytes(megabytes * 1024L * 1024L)
+            settingsRepository.setCacheLimitBytes(bytes)
             pdfRepository.enforceCachePolicy()
             refreshInfo()
         }
@@ -111,8 +205,14 @@ class SettingsViewModel @Inject constructor(
             when (val res = pdfRepository.clearEvictableCache()) {
                 is AppResult.Success -> {
                     refreshInfo()
-                    val mb = res.data / (1024 * 1024)
-                    _events.emit(SettingsEvent.ShowMessage("Cleared $mb MB of cached files (Drive copies untouched)"))
+                    val mb = res.data / (1024.0 * 1024.0)
+                    val isBn = uiState.value.settings.language == AppLanguage.BENGALI
+                    val msg = if (isBn) {
+                        String.format(java.util.Locale.US, "%.1f MB ক্যাশ পরিষ্কার করা হয়েছে (ড্রাইভ ও অফলাইন ফাইল অক্ষত রয়েছে)", mb)
+                    } else {
+                        String.format(java.util.Locale.US, "Cleared %.1f MB of local cache & thumbnails (Drive and Keep Offline files untouched)", mb)
+                    }
+                    _events.emit(SettingsEvent.ShowMessage(msg))
                 }
                 is AppResult.Error -> _events.emit(SettingsEvent.ShowMessage(res.failure.message))
             }
@@ -128,18 +228,74 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setAppLockEnabled(enabled: Boolean) {
-        viewModelScope.launch { settingsRepository.setAppLockEnabled(enabled) }
+        viewModelScope.launch { manageLockUseCase.setAppLockEnabled(enabled) }
     }
 
-    fun saveAppLockPin(pin: String) {
+    fun setBiometricEnabled(enabled: Boolean) {
+        viewModelScope.launch { manageLockUseCase.setBiometricEnabled(enabled) }
+    }
+
+    fun setAutoLockTimeout(timeout: AutoLockTimeout) {
+        viewModelScope.launch { manageLockUseCase.setAutoLockTimeout(timeout) }
+    }
+
+    fun isDisablingLastUnlockMethod(
+        turningOffBiometric: Boolean = false,
+        turningOffPin: Boolean = false
+    ): Boolean {
+        return manageLockUseCase.isDisablingLastUnlockMethod(
+            settings = uiState.value.settings,
+            turningOffBiometric = turningOffBiometric,
+            turningOffPin = turningOffPin
+        )
+    }
+
+    fun enablePin(
+        pin: String,
+        confirmPin: String,
+        alsoEnableAppLock: Boolean = false,
+        onResult: (success: Boolean, errorMessage: String?) -> Unit
+    ) {
         viewModelScope.launch {
-            when (val res = securityRepository.savePin(pin)) {
+            when (val res = manageLockUseCase.enablePin(pin, confirmPin)) {
                 is AppResult.Success -> {
-                    settingsRepository.setAppLockEnabled(true)
-                    _events.emit(SettingsEvent.ShowMessage("App Lock PIN saved"))
+                    if (alsoEnableAppLock) {
+                        manageLockUseCase.setAppLockEnabled(true)
+                    }
+                    _events.emit(SettingsEvent.ShowMessage("PIN lock enabled"))
+                    onResult(true, null)
                 }
-                is AppResult.Error -> _events.emit(SettingsEvent.ShowMessage(res.failure.message))
+                is AppResult.Error -> onResult(false, res.failure.message)
             }
+        }
+    }
+
+    fun disablePinWithVerification(
+        currentPin: String,
+        onResult: (success: Boolean) -> Unit
+    ) {
+        viewModelScope.launch {
+            when (val res = manageLockUseCase.disablePinWithVerification(currentPin)) {
+                is AppResult.Success -> {
+                    if (res.data) {
+                        _events.emit(SettingsEvent.ShowMessage("PIN lock disabled"))
+                        onResult(true)
+                    } else {
+                        onResult(false)
+                    }
+                }
+                is AppResult.Error -> {
+                    _events.emit(SettingsEvent.ShowMessage(res.failure.message))
+                    onResult(false)
+                }
+            }
+        }
+    }
+
+    fun verifyCurrentPin(currentPin: String, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val verified = (securityRepository.verifyPin(currentPin) as? AppResult.Success)?.data == true
+            onResult(verified)
         }
     }
 

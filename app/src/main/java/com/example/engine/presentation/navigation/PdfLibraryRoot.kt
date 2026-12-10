@@ -30,18 +30,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Cloud
-import androidx.compose.material.icons.filled.FolderCopy
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -58,11 +52,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -74,11 +68,13 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.R
 import com.example.domain.model.UpdateState
+import com.example.presentation.components.AppBottomNavDestinations
+import com.example.presentation.components.AppBottomNavigationBar
 import com.example.presentation.screens.CloudScreen
 import com.example.presentation.screens.ForceUpdateDialog
 import com.example.presentation.screens.HomeScreen
 import com.example.presentation.screens.LibraryScreen
-import com.example.presentation.screens.LockScreen
+import com.example.presentation.screens.LockGateScreen
 import com.example.presentation.screens.NotesBookmarksScreen
 import com.example.presentation.screens.OnboardingScreen
 import com.example.presentation.screens.ReaderScreen
@@ -92,8 +88,9 @@ import com.example.presentation.viewmodel.HomeEvent
 import com.example.presentation.viewmodel.HomeViewModel
 import com.example.presentation.viewmodel.LibraryEvent
 import com.example.presentation.viewmodel.LibraryViewModel
-import com.example.presentation.viewmodel.LockEvent
-import com.example.presentation.viewmodel.LockViewModel
+import com.example.presentation.viewmodel.LockGateEvent
+import com.example.presentation.viewmodel.LockGatePurpose
+import com.example.presentation.viewmodel.LockGateViewModel
 import com.example.presentation.viewmodel.MainEvent
 import com.example.presentation.viewmodel.MainUiState
 import com.example.presentation.viewmodel.MainViewModel
@@ -107,13 +104,6 @@ import com.example.presentation.viewmodel.SettingsViewModel
 import com.example.presentation.viewmodel.TrashEvent
 import com.example.presentation.viewmodel.TrashViewModel
 import kotlinx.coroutines.launch
-
-private data class TopLevelDestination(
-    val route: NavRoute,
-    val labelRes: Int,
-    val icon: ImageVector,
-    val tag: String
-)
 
 /**
  * Root navigation shell hosting adaptive NavigationBar / NavigationRail, SAF import launchers,
@@ -165,19 +155,12 @@ fun PdfLibraryRoot(
                     }
                 }
 
-                val topDestinations = listOf(
-                    TopLevelDestination(NavRoute.Home, R.string.nav_home, Icons.Filled.Home, "nav_home"),
-                    TopLevelDestination(NavRoute.Library, R.string.nav_library, Icons.Filled.FolderCopy, "nav_library"),
-                    TopLevelDestination(NavRoute.Cloud, R.string.nav_cloud, Icons.Filled.Cloud, "nav_cloud"),
-                    TopLevelDestination(NavRoute.Tools, R.string.nav_tools, Icons.Filled.Build, "nav_tools"),
-                    TopLevelDestination(NavRoute.Settings, R.string.nav_settings, Icons.Filled.Settings, "nav_settings")
-                )
-
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentDest = navBackStackEntry?.destination
-                val showBottomChrome = currentDest != null && topDestinations.any { dest ->
-                    currentDest.hasRoute(dest.route::class)
-                }
+                val currentTopRoute = AppBottomNavDestinations.firstOrNull { dest ->
+                    currentDest?.hasRoute(dest.route::class) == true
+                }?.route
+                val showBottomChrome = currentTopRoute != null
 
                 LaunchedEffect(mainUiState.settings.onboardingCompleted, currentDest) {
                     if (mainUiState.settings.onboardingCompleted &&
@@ -215,18 +198,10 @@ fun PdfLibraryRoot(
                         snackbarHost = { SnackbarHost(snackbarHostState) },
                         bottomBar = {
                             if (showBottomChrome && !useNavRail) {
-                                NavigationBar {
-                                    topDestinations.forEach { dest ->
-                                        val selected = currentDest?.hasRoute(dest.route::class) == true
-                                        NavigationBarItem(
-                                            selected = selected,
-                                            onClick = { navigateToTopDestination(dest.route) },
-                                            icon = { Icon(dest.icon, contentDescription = null) },
-                                            label = { Text(stringResource(dest.labelRes), maxLines = 1) },
-                                            modifier = Modifier.testTag(dest.tag)
-                                        )
-                                    }
-                                }
+                                AppBottomNavigationBar(
+                                    currentRoute = currentTopRoute,
+                                    onNavigate = navigateToTopDestination
+                                )
                             }
                         }
                     ) { innerPadding ->
@@ -236,15 +211,35 @@ fun PdfLibraryRoot(
                                 .padding(innerPadding)
                         ) {
                             if (showBottomChrome && useNavRail) {
-                                NavigationRail {
-                                    topDestinations.forEach { dest ->
+                                NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
+                                    AppBottomNavDestinations.forEach { dest ->
                                         val selected = currentDest?.hasRoute(dest.route::class) == true
                                         NavigationRailItem(
                                             selected = selected,
                                             onClick = { navigateToTopDestination(dest.route) },
-                                            icon = { Icon(dest.icon, contentDescription = null) },
-                                            label = { Text(stringResource(dest.labelRes), maxLines = 1) },
-                                            modifier = Modifier.testTag(dest.tag)
+                                            icon = {
+                                                Icon(
+                                                    imageVector = dest.icon,
+                                                    contentDescription = stringResource(dest.labelRes),
+                                                    modifier = Modifier.size(24.dp)
+                                                )
+                                            },
+                                            label = {
+                                                Text(
+                                                    text = stringResource(dest.labelRes),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            },
+                                            colors = NavigationRailItemDefaults.colors(
+                                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                            ),
+                                            modifier = Modifier.testTag(dest.testTag)
                                         )
                                     }
                                 }
@@ -360,6 +355,7 @@ fun PdfLibraryRoot(
                             onToggleGridList = vm::toggleGridList,
                             onToggleFavoritesFilter = vm::toggleFavoritesFilter,
                             onOpenFolder = vm::openFolder,
+                            onOpenSecureFolder = { navController.navigate(NavRoute.SecureFolder) },
                             onCreateFolder = vm::createFolder,
                             onRenameFolder = vm::renameFolder,
                             onDeleteFolder = vm::deleteFolder,
@@ -415,6 +411,7 @@ fun PdfLibraryRoot(
                         ToolsScreen(
                             isBengaliModelReady = settingsState.isBengaliModelReady,
                             isDownloadingModel = settingsState.isDownloadingModel,
+                            secureFileCount = settingsState.secureFileCount,
                             onOpenNotesAndBookmarks = { navController.navigate(NavRoute.NotesAndBookmarks) },
                             onOpenSecureFolder = { navController.navigate(NavRoute.SecureFolder) },
                             onOpenTrash = { navController.navigate(NavRoute.Trash) },
@@ -440,11 +437,19 @@ fun PdfLibraryRoot(
                             onSetThemeMode = vm::setThemeMode,
                             onSetLanguage = vm::setLanguage,
                             onSetNotifications = vm::setNotificationsEnabled,
-                            onSetCacheLimitMb = vm::setCacheLimitMb,
+                            onSubmitCustomCacheLimit = vm::submitCustomCacheLimit,
+                            onClearCustomCacheError = vm::clearCustomCacheValidationError,
+                            onConfirmLowerCacheLimit = vm::confirmLowerCacheLimit,
+                            onDismissLowerCacheLimit = vm::dismissLowerCacheLimitConfirmation,
                             onClearCache = vm::clearCache,
                             onSetWifiOnly = vm::setWifiOnlySync,
                             onSetAppLockEnabled = vm::setAppLockEnabled,
-                            onSavePin = vm::saveAppLockPin,
+                            onSetBiometricEnabled = vm::setBiometricEnabled,
+                            onSetAutoLockTimeout = vm::setAutoLockTimeout,
+                            onIsDisablingLastMethod = vm::isDisablingLastUnlockMethod,
+                            onEnablePin = vm::enablePin,
+                            onDisablePinWithVerification = vm::disablePinWithVerification,
+                            onVerifyCurrentPin = vm::verifyCurrentPin,
                             onRefreshStorage = vm::refreshInfo,
                             onCheckForUpdates = { mainViewModel.checkForUpdates(manual = true) }
                         )
@@ -533,11 +538,15 @@ fun PdfLibraryRoot(
                     composable<NavRoute.SecureFolder> {
                         val vm: SecureFolderViewModel = hiltViewModel()
                         val state by vm.uiState.collectAsStateWithLifecycle()
+                        val gateVm: LockGateViewModel = hiltViewModel()
+                        val gateState by gateVm.uiState.collectAsStateWithLifecycle()
+
                         val secureImportLauncher = rememberLauncherForActivityResult(
                             ActivityResultContracts.OpenDocument()
                         ) { uri ->
                             uri?.let { vm.importEncryptedPdf(it.toString()) }
                         }
+
                         LaunchedEffect(Unit) {
                             vm.events.collect { ev ->
                                 when (ev) {
@@ -546,13 +555,38 @@ fun PdfLibraryRoot(
                                 }
                             }
                         }
-                        SecureFolderScreen(
-                            uiState = state,
-                            onBack = { navController.popBackStack() },
-                            onImportEncrypted = { secureImportLauncher.launch(arrayOf("application/pdf")) },
-                            onOpenEncryptedPdf = { fileId -> navController.navigate(NavRoute.Reader(fileId)) },
-                            onDeleteEncryptedPdf = vm::deleteEncryptedPdf
-                        )
+
+                        LaunchedEffect(Unit) {
+                            gateVm.events.collect { ev ->
+                                when (ev) {
+                                    is LockGateEvent.Unlocked,
+                                    is LockGateEvent.VaultResetAndUnlocked -> vm.unlock()
+                                }
+                            }
+                        }
+
+                        if (state.requiresGate) {
+                            LockGateScreen(
+                                purpose = LockGatePurpose.SECURE_FOLDER,
+                                uiState = gateState,
+                                onDigitPressed = gateVm::onDigitPressed,
+                                onBackspace = gateVm::onBackspace,
+                                onVerifyPin = gateVm::verifyPin,
+                                onBiometricSuccess = gateVm::onBiometricSuccess,
+                                onResetPinAfterBiometric = gateVm::resetPinAfterBiometric,
+                                onResetVaultWithWord = gateVm::resetVaultWithConfirmation,
+                                onClearError = gateVm::clearError,
+                                onBack = { navController.popBackStack() }
+                            )
+                        } else {
+                            SecureFolderScreen(
+                                uiState = state,
+                                onBack = { navController.popBackStack() },
+                                onImportEncrypted = { secureImportLauncher.launch(arrayOf("application/pdf")) },
+                                onOpenEncryptedPdf = { fileId -> navController.navigate(NavRoute.Reader(fileId)) },
+                                onDeleteEncryptedPdf = vm::deleteEncryptedPdf
+                            )
+                        }
                     }
                 }
             }
@@ -562,21 +596,27 @@ fun PdfLibraryRoot(
         }
 
         if (mainUiState.isLocked) {
-            val lockVm: LockViewModel = hiltViewModel()
+            BackHandler(enabled = true) {}
+            val lockVm: LockGateViewModel = hiltViewModel(key = "app_lock_gate")
             val lockState by lockVm.uiState.collectAsStateWithLifecycle()
             LaunchedEffect(Unit) {
                 lockVm.events.collect { ev ->
-                    if (ev is LockEvent.Unlocked) {
-                        mainViewModel.unlockApp()
+                    when (ev) {
+                        is LockGateEvent.Unlocked,
+                        is LockGateEvent.VaultResetAndUnlocked -> mainViewModel.unlockApp()
                     }
                 }
             }
-            LockScreen(
+            LockGateScreen(
+                purpose = LockGatePurpose.APP_LOCK,
                 uiState = lockState,
                 onDigitPressed = lockVm::onDigitPressed,
                 onBackspace = lockVm::onBackspace,
                 onVerifyPin = lockVm::verifyPin,
-                onBiometricSuccess = mainViewModel::unlockApp
+                onBiometricSuccess = lockVm::onBiometricSuccess,
+                onResetPinAfterBiometric = lockVm::resetPinAfterBiometric,
+                onResetVaultWithWord = lockVm::resetVaultWithConfirmation,
+                onClearError = lockVm::clearError
             )
         }
 

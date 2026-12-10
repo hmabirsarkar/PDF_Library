@@ -1,7 +1,9 @@
 package com.example.domain.repository
 
 import com.example.domain.model.AppResult
+import com.example.domain.model.DriveQuotaResult
 import com.example.domain.model.PdfFile
+import com.example.domain.model.StorageBreakdownResult
 import com.example.domain.model.StorageStats
 import kotlinx.coroutines.flow.Flow
 
@@ -36,5 +38,9 @@ interface PdfRepository {
     suspend fun ensureReadablePath(fileId: String): AppResult<String>
     suspend fun clearEvictableCache(): AppResult<Long>
     suspend fun enforceCachePolicy(): AppResult<Long>
+    suspend fun autoCachePriorityFiles(): AppResult<Int>
     suspend fun getStorageStats(): AppResult<StorageStats>
+    suspend fun getStorageBreakdown(): StorageBreakdownResult
+    suspend fun getDriveQuota(): DriveQuotaResult
+    suspend fun clearSecureFolder(): AppResult<Unit>
 }

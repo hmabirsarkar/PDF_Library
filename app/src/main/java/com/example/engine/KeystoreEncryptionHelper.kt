@@ -5,23 +5,21 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import java.io.File
 import java.security.KeyStore
-import java.security.MessageDigest
-import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
-import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.PBEKeySpec
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
  * Hardware-backed AES-256-GCM encryption helper using Android Keystore directly
- * (avoiding deprecated Jetpack Security EncryptedFile) plus PBKDF2 PIN hashing.
+ * (avoiding deprecated Jetpack Security EncryptedFile) with PIN hashing delegated to [PinHasher].
  */
 @Singleton
-class KeystoreEncryptionHelper @Inject constructor() {
+class KeystoreEncryptionHelper @Inject constructor(
+    private val pinHasher: PinHasher
+) {
 
     private val keyStore: KeyStore by lazy {
         KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
@@ -99,34 +97,17 @@ class KeystoreEncryptionHelper @Inject constructor() {
         return String(decryptBytes(payload), Charsets.UTF_8)
     }
 
-    fun generateSalt(bytes: Int = 16): String {
-        val raw = ByteArray(bytes)
-        SecureRandom().nextBytes(raw)
-        return Base64.encodeToString(raw, Base64.NO_WRAP)
-    }
+    fun generateSalt(bytes: Int = 16): String = pinHasher.generateSalt(bytes)
 
-    fun hashPin(pin: String, saltBase64: String): String {
-        val salt = Base64.decode(saltBase64, Base64.NO_WRAP)
-        val spec = PBEKeySpec(pin.toCharArray(), salt, PBKDF2_ITERATIONS, 256)
-        val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-        val derived = factory.generateSecret(spec).encoded
-        spec.clearPassword()
-        return Base64.encodeToString(derived, Base64.NO_WRAP)
-    }
+    fun hashPin(pin: String, saltBase64: String): String = pinHasher.hashPin(pin, saltBase64)
 
-    fun verifyPin(pin: String, saltBase64: String, expectedHashBase64: String): Boolean {
-        val actual = hashPin(pin, saltBase64)
-        return MessageDigest.isEqual(
-            actual.toByteArray(Charsets.UTF_8),
-            expectedHashBase64.toByteArray(Charsets.UTF_8)
-        )
-    }
+    fun verifyPin(pin: String, saltBase64: String, expectedHashBase64: String): Boolean =
+        pinHasher.verifyPin(pin, saltBase64, expectedHashBase64)
 
     companion object {
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private const val KEY_ALIAS = "pdf_library_secure_folder_aes256"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val GCM_TAG_BITS = 128
-        private const val PBKDF2_ITERATIONS = 100_000
     }
 }

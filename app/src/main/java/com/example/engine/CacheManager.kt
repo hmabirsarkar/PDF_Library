@@ -29,6 +29,10 @@ class CacheManager @Inject constructor(
         File(context.cacheDir, "pdf_cache").apply { mkdirs() }
     }
 
+    val thumbnailsDir: File by lazy {
+        File(context.cacheDir, "thumbnails").apply { mkdirs() }
+    }
+
     val exportsDir: File by lazy {
         File(context.cacheDir, "exports").apply { mkdirs() }
     }
@@ -74,6 +78,10 @@ class CacheManager @Inject constructor(
         return File(cacheDir, "$id.pdf")
     }
 
+    fun allocateThumbnailFile(id: String): File {
+        return File(thumbnailsDir, "${id}_thumb.png")
+    }
+
     fun allocateExportFile(name: String): File {
         val sanitized = name.replace(Regex("[^a-zA-Z0-9._-]"), "_")
         val finalName = if (sanitized.endsWith(".pdf", ignoreCase = true)) sanitized else "$sanitized.pdf"
@@ -93,5 +101,30 @@ class CacheManager @Inject constructor(
     fun directorySizeBytes(dir: File): Long {
         if (!dir.exists()) return 0L
         return dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    }
+
+    /**
+     * Removes evictable cached PDFs and thumbnails.
+     * Guaranteed never to delete any file in [importedDir] or [secureDir].
+     * Preserves files whose paths are in [protectedCachePaths] (e.g. Keep Offline files).
+     */
+    fun clearEvictableFiles(protectedCachePaths: Set<String> = emptySet()): Long {
+        var reclaimed = 0L
+        cacheDir.listFiles()?.forEach { file ->
+            if (file.absolutePath !in protectedCachePaths) {
+                val len = file.length()
+                if (file.delete()) {
+                    reclaimed += len
+                }
+            }
+        }
+        thumbnailsDir.listFiles()?.forEach { file ->
+            val len = file.length()
+            if (file.delete()) {
+                reclaimed += len
+            }
+        }
+        bitmapCache.evictAll()
+        return reclaimed
     }
 }

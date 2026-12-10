@@ -18,16 +18,49 @@ enum class AppLanguage(val tag: String) {
 }
 
 /**
+ * Display layout mode for PDF library file grids/lists.
+ */
+enum class ViewMode {
+    LIST,
+    GRID
+}
+
+/**
+ * File ordering options in PDF library.
+ */
+enum class SortOrder {
+    DATE_DESC,
+    DATE_ASC,
+    NAME_ASC,
+    NAME_DESC,
+    SIZE_DESC
+}
+
+/**
+ * App-wide auto-lock delay after moving to background.
+ */
+enum class AutoLockTimeout(val millis: Long) {
+    IMMEDIATELY(0L),
+    ONE_MINUTE(60_000L),
+    FIVE_MINUTES(5 * 60_000L)
+}
+
+/**
  * User-configurable application settings persisted via DataStore.
  */
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val language: AppLanguage = AppLanguage.ENGLISH,
     val cacheLimitBytes: Long = 500L * 1024L * 1024L,
+    val viewMode: ViewMode = ViewMode.LIST,
+    val sortOrder: SortOrder = SortOrder.DATE_DESC,
     val wifiOnlySync: Boolean = false,
     val autoSyncEnabled: Boolean = true,
     val notificationsEnabled: Boolean = true,
     val appLockEnabled: Boolean = false,
+    val biometricEnabled: Boolean = false,
+    val pinEnabled: Boolean = false,
+    val autoLockTimeout: AutoLockTimeout = AutoLockTimeout.IMMEDIATELY,
     val onboardingCompleted: Boolean = false,
     val lastSyncAt: Long? = null
 )

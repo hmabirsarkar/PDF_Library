@@ -6,6 +6,7 @@ package com.example.domain.model
 enum class SyncState {
     SYNCED,
     PENDING,
+    UPLOADING,
     FAILED,
     DRIVE_DELETED
 }
@@ -19,15 +20,19 @@ data class PdfFile(
     val driveId: String?,
     val localPath: String?,
     val cachePath: String?,
+    val thumbnailPath: String? = null,
     val sizeBytes: Long,
     val pageCount: Int,
     val folderId: String?,
     val isFavorite: Boolean,
     val isOffline: Boolean,
-    val isEncrypted: Boolean,
+    val isSecure: Boolean = false,
+    val isEncrypted: Boolean = false,
+    val hasPassword: Boolean = false,
     val syncState: SyncState,
     val lastOpenedAt: Long?,
     val lastReadPage: Int,
+    val contentHash: String? = null,
     val extractedText: String? = null,
     val createdAt: Long,
     val updatedAt: Long,

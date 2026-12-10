@@ -42,78 +42,94 @@ fun buildAppTypography(language: AppLanguage): Typography {
         PlusJakartaSansFontFamily
     }
 
+    val isBn = language == AppLanguage.BENGALI
+
     return Typography(
         displaySmall = TextStyle(
             fontFamily = displayFamily,
             fontWeight = FontWeight.Bold,
             fontSize = 32.sp,
-            lineHeight = 40.sp
+            lineHeight = if (isBn) 46.sp else 40.sp
         ),
         headlineMedium = TextStyle(
             fontFamily = displayFamily,
             fontWeight = FontWeight.Bold,
             fontSize = 26.sp,
-            lineHeight = 34.sp
+            lineHeight = if (isBn) 40.sp else 34.sp
         ),
         headlineSmall = TextStyle(
             fontFamily = displayFamily,
             fontWeight = FontWeight.SemiBold,
             fontSize = 22.sp,
-            lineHeight = 30.sp
+            lineHeight = if (isBn) 34.sp else 30.sp
         ),
+        // Screen Title
         titleLarge = TextStyle(
             fontFamily = displayFamily,
             fontWeight = FontWeight.SemiBold,
             fontSize = 20.sp,
-            lineHeight = 28.sp
+            lineHeight = if (isBn) 32.sp else 28.sp
         ),
+        // Section Title
         titleMedium = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.SemiBold,
             fontSize = 16.sp,
-            lineHeight = 24.sp
+            lineHeight = if (isBn) 26.sp else 24.sp
         ),
+        // Card Title
         titleSmall = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.Medium,
             fontSize = 14.sp,
-            lineHeight = 20.sp
+            lineHeight = if (isBn) 24.sp else 20.sp
         ),
         bodyLarge = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.Normal,
             fontSize = 16.sp,
-            lineHeight = 24.sp
+            lineHeight = if (isBn) 26.sp else 24.sp
         ),
+        // Body
         bodyMedium = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.Normal,
             fontSize = 14.sp,
-            lineHeight = 20.sp
+            lineHeight = if (isBn) 24.sp else 20.sp
         ),
         bodySmall = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.Normal,
             fontSize = 12.sp,
-            lineHeight = 16.sp
+            lineHeight = if (isBn) 20.sp else 16.sp
         ),
         labelLarge = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.SemiBold,
             fontSize = 14.sp,
-            lineHeight = 20.sp
+            lineHeight = if (isBn) 22.sp else 20.sp
         ),
         labelMedium = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.Medium,
             fontSize = 12.sp,
-            lineHeight = 16.sp
+            lineHeight = if (isBn) 18.sp else 16.sp
         ),
+        // Caption
         labelSmall = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.Medium,
             fontSize = 11.sp,
-            lineHeight = 14.sp
+            lineHeight = if (isBn) 16.sp else 14.sp
         )
     )
 }
+
+/**
+ * Standard Design System typography scale accessors.
+ */
+val Typography.screenTitle: TextStyle get() = this.titleLarge
+val Typography.sectionTitle: TextStyle get() = this.titleMedium
+val Typography.cardTitle: TextStyle get() = this.titleSmall
+val Typography.body: TextStyle get() = this.bodyMedium
+val Typography.caption: TextStyle get() = this.labelSmall

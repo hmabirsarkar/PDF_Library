@@ -28,7 +28,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Bookmark
@@ -64,7 +63,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -92,6 +90,7 @@ import com.example.R
 import com.example.domain.model.AnnotationType
 import com.example.domain.model.NormalizedRect
 import com.example.domain.model.PdfAnnotation
+import com.example.presentation.components.AppHeader
 import com.example.presentation.security.SecureScreenEffect
 import com.example.presentation.viewmodel.ReaderTool
 import com.example.presentation.viewmodel.ReaderUiState
@@ -148,40 +147,16 @@ fun ReaderScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = uiState.pdfFile?.title ?: stringResource(R.string.app_name),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        if (uiState.pageCount > 0) {
-                            Text(
-                                text = stringResource(
-                                    R.string.reader_page_indicator,
-                                    uiState.currentPage + 1,
-                                    uiState.pageCount
-                                ),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.testTag("reader_back_btn")) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.common_close)
-                        )
-                    }
-                },
+            AppHeader(
+                title = uiState.pdfFile?.title ?: stringResource(R.string.app_name),
+                showBack = true,
+                onBackClick = onBack,
                 actions = {
                     IconButton(
                         onClick = onToggleBookmark,
-                        modifier = Modifier.testTag("reader_bookmark_btn")
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("reader_bookmark_btn")
                     ) {
                         Icon(
                             imageVector = if (isCurrentPageBookmarked) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
@@ -189,35 +164,39 @@ fun ReaderScreen(
                             tint = if (isCurrentPageBookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                         )
                     }
-                    IconButton(
-                        onClick = { showMoreMenu = true },
-                        modifier = Modifier.testTag("reader_more_menu_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.MoreVert,
-                            contentDescription = stringResource(R.string.reader_tool_more)
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = showMoreMenu,
-                        onDismissRequest = { showMoreMenu = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.reader_save_new_copy)) },
-                            leadingIcon = { Icon(Icons.Filled.SaveAs, contentDescription = null) },
-                            onClick = {
-                                showMoreMenu = false
-                                onSaveNewCopy()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.reader_share_pdf)) },
-                            leadingIcon = { Icon(Icons.Filled.Share, contentDescription = null) },
-                            onClick = {
-                                showMoreMenu = false
-                                onSharePdf()
-                            }
-                        )
+                    Box {
+                        IconButton(
+                            onClick = { showMoreMenu = true },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("reader_more_menu_btn")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.MoreVert,
+                                contentDescription = stringResource(R.string.reader_tool_more)
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showMoreMenu,
+                            onDismissRequest = { showMoreMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.reader_save_new_copy)) },
+                                leadingIcon = { Icon(Icons.Filled.SaveAs, contentDescription = null) },
+                                onClick = {
+                                    showMoreMenu = false
+                                    onSaveNewCopy()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.reader_share_pdf)) },
+                                leadingIcon = { Icon(Icons.Filled.Share, contentDescription = null) },
+                                onClick = {
+                                    showMoreMenu = false
+                                    onSharePdf()
+                                }
+                            )
+                        }
                     }
                 }
             )
@@ -406,6 +385,7 @@ fun ReaderScreen(
                                             modifier = Modifier.fillMaxSize()
                                         )
 
+                                        val primarySelectionColor = MaterialTheme.colorScheme.primary
                                         Canvas(modifier = Modifier.fillMaxSize()) {
                                             for (ann in currentAnnotations) {
                                                 val baseColor = Color(ann.colorArgb.toInt())
@@ -441,7 +421,7 @@ fun ReaderScreen(
                                                         val cx = (anchor?.left ?: 0.1f) * size.width
                                                         val cy = (anchor?.top ?: 0.1f) * size.height
                                                         drawCircle(
-                                                            color = Color(0xFF3D2BC4),
+                                                            color = primarySelectionColor,
                                                             radius = 18f,
                                                             center = Offset(cx, cy)
                                                         )
@@ -451,7 +431,7 @@ fun ReaderScreen(
 
                                             uiState.selectedTextBlock?.rects?.forEach { rect ->
                                                 drawRect(
-                                                    color = Color(0xFF3D2BC4).copy(alpha = 0.25f),
+                                                    color = primarySelectionColor.copy(alpha = 0.25f),
                                                     topLeft = Offset(rect.left * size.width, rect.top * size.height),
                                                     size = Size(
                                                         (rect.right - rect.left) * size.width,
@@ -493,6 +473,26 @@ fun ReaderScreen(
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                         contentDescription = null
+                                    )
+                                }
+                            }
+                            if (uiState.pageCount > 0) {
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.9f),
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .padding(bottom = 8.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.reader_page_indicator,
+                                            uiState.currentPage + 1,
+                                            uiState.pageCount
+                                        ),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                                     )
                                 }
                             }

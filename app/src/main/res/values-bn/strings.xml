@@ -217,4 +217,158 @@
     <string name="sync_status_pending">অপেক্ষমাণ</string>
     <string name="sync_status_failed">ব্যর্থ</string>
     <string name="sync_status_drive_only">ড্রাইভ</string>
+
+    <!-- Design System Component Strings -->
+    <string name="common_retry">আবার চেষ্টা করুন</string>
+    <string name="empty_state_default_title">এখনও কিছু নেই</string>
+    <string name="empty_state_default_message">আপনার যোগ করা বা সিঙ্ক করা ফাইলগুলো এখানে দেখতে পাবেন।</string>
+    <string name="error_state_default_message">একটি সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।</string>
+    <string name="offline_banner_title">অফলাইন মোড</string>
+    <string name="offline_banner_desc">আপনি অফলাইনে আছেন। ইন্টারনেট সংযোগ পেলে স্বয়ংক্রিয়ভাবে গুগল ড্রাইভে সিঙ্ক হবে।</string>
+
+    <!-- Cache Management & Validation Strings -->
+    <string name="cache_validation_empty">অনুগ্রহ করে ক্যাশ সীমা লিখুন।</string>
+    <string name="cache_validation_invalid_number">অনুগ্রহ করে একটি সঠিক সংখ্যা লিখুন।</string>
+    <string name="cache_validation_positive">ক্যাশ সীমা অবশ্যই শূন্যের চেয়ে বড় হতে হবে।</string>
+    <string name="cache_validation_min">সর্বনিম্ন অফলাইন ক্যাশ সীমা ৫০ মেগাবাইট।</string>
+    <string name="cache_validation_max">সর্বোচ্চ অফলাইন ক্যাশ সীমা ৫০ গিগাবাইট।</string>
+    <string name="cache_confirm_lower_title">ক্যাশ সীমা কমাতে চান?</string>
+    <string name="cache_confirm_lower_message">নতুন সীমা (%1$s) আপনার বর্তমান ব্যবহৃত ক্যাশের (%2$s) চেয়ে কম। পুরোনো ক্যাশ ফাইলগুলো স্বয়ংক্রিয়ভাবে মুছে যাবে। অফলাইনে রাখা (Keep Offline) ফাইলগুলো অক্ষত থাকবে।</string>
+    <string name="cache_clear_dialog_title">অপ্রয়োজনীয় ক্যাশ মুছবেন?</string>
+    <string name="cache_clear_dialog_message">এটি ফোনের অতিরিক্ত ক্যাশ কপি ও থাম্বনেইল (%1$s) মুছে ফেলবে। গুগল ড্রাইভের কোনো ফাইল মুছবে না এবং আপনার অফলাইনে রাখা (Keep Offline) ফাইলগুলো সুরক্ষিত থাকবে।</string>
+
+    <!-- Step 3: Unified Secure Folder & Lock Settings -->
+    <string name="secure_folder_row_title">সুরক্ষিত ফোল্ডার</string>
+    <string name="secure_folder_file_count">%1$dটি সুরক্ষিত ফাইল</string>
+    <string name="settings_biometric_unlock">বায়োমেট্রিক আনলক</string>
+    <string name="settings_biometric_unlock_desc">ফিঙ্গারপ্রিন্ট, ফেস বা ডিভাইস লক ব্যবহার করুন</string>
+    <string name="settings_biometric_unavailable">এই ডিভাইসে বায়োমেট্রিক সুবিধা নেই</string>
+    <string name="settings_pin_unlock">পিন (PIN) লক</string>
+    <string name="settings_pin_unlock_desc">৪ থেকে ৬ সংখ্যার পিন ব্যবহার করুন</string>
+    <string name="settings_auto_lock_label">ব্যাকগ্রাউন্ডে যাওয়ার পর অটো-লক</string>
+    <string name="settings_auto_lock_immediately">সাথে সাথেই</string>
+    <string name="settings_auto_lock_1_min">১ মিনিট</string>
+    <string name="settings_auto_lock_5_min">৫ মিনিট</string>
+    <string name="pin_setup_title">নতুন পিন সেট করুন</string>
+    <string name="pin_enter_new">নতুন পিন (৪–৬ সংখ্যা)</string>
+    <string name="pin_confirm_new">পুনরায় নতুন পিন লিখুন</string>
+    <string name="pin_enter_current_title">বর্তমান পিন যাচাই</string>
+    <string name="pin_enter_current_hint">পিন লক বন্ধ করতে বর্তমান পিন দিন</string>
+    <string name="pin_mismatch_error">পিন দুটি মিলছে না</string>
+    <string name="pin_length_error">পিন অবশ্যই ৪ থেকে ৬ সংখ্যার হতে হবে</string>
+    <string name="pin_incorrect_error">ভুল পিন দিয়েছেন</string>
+    <string name="lock_last_method_warning_title">শেষ আনলক পদ্ধতিটি বন্ধ করবেন?</string>
+    <string name="lock_last_method_warning_message">শেষ আনলক পদ্ধতিটি বন্ধ করলে আপনি আবার বায়োমেট্রিক বা পিন চালু না করা পর্যন্ত অ্যাপ লক ও সুরক্ষিত ফোল্ডারের সুরক্ষা বন্ধ থাকবে। চালিয়ে যেতে চান?</string>
+    <string name="lock_last_method_confirm">বন্ধ করুন</string>
+    <string name="lock_gate_secure_title">সুরক্ষিত ফোল্ডার আনলক</string>
+    <string name="lock_gate_secure_subtitle">আপনার এনক্রিপ্ট করা ফাইল দেখতে পরিচয় যাচাই করুন</string>
+    <string name="lock_gate_locked_out">অতিরিক্ত ভুল চেষ্টার কারণে লক হয়েছে। %1$d সেকেন্ড পর আবার চেষ্টা করুন।</string>
+    <string name="lock_forgot_pin">পিন ভুলে গেছেন?</string>
+    <string name="lock_forgot_pin_biometric_msg">আপনি বায়োমেট্রিক দিয়ে আনলক করে নতুন পিন সেট করতে পারেন, অথবা সুরক্ষিত ফোল্ডার সম্পূর্ণ রিসেট করতে পারেন।</string>
+    <string name="lock_forgot_pin_reset_btn">বায়োমেট্রিক দিয়ে পিন রিসেট</string>
+    <string name="lock_reset_vault_title">পিন রিসেট ও সুরক্ষিত ফোল্ডার মুছুন</string>
+    <string name="lock_reset_vault_message">যেহেতু বায়োমেট্রিক লক বন্ধ আছে, তাই পিন রিসেট করলে সুরক্ষিত ফোল্ডারের ভেতরের সব ফাইল স্থায়ীভাবে মুছে যাবে। নিশ্চিত করতে নিচে RESET লিখুন।</string>
+    <string name="lock_reset_word_hint">নিশ্চিত করতে RESET লিখুন</string>
+    <string name="lock_reset_confirm_btn">সব ফাইল মুছুন ও পিন রিসেট করুন</string>
+    <string name="lock_no_method_banner">বর্তমানে কোনো লক পদ্ধতি চালু নেই। সুরক্ষিত ফোল্ডার সুরক্ষিত রাখতে সেটিংস থেকে বায়োমেট্রিক বা পিন চালু করুন।</string>
+
+    <!-- Step 4: Settings Rebuild & Storage/Cache -->
+    <string name="settings_notifications_desc">গুগল ড্রাইভ সিঙ্ক চলাকালে এবং সম্পন্ন হলে নোটিফিকেশন দেখাবে</string>
+    <string name="settings_app_lock_section">অ্যাপ লক</string>
+    <string name="settings_app_lock_description">বায়োমেট্রিক, পিন অথবা উভয়ের মাধ্যমে অ্যাপ ও সুরক্ষিত ফোল্ডার সুরক্ষিত রাখুন। লক চালু থাকলে কমপক্ষে একটি পদ্ধতি চালু থাকতে হবে।</string>
+    <string name="settings_change_pin">পিন পরিবর্তন করুন</string>
+    <string name="settings_storage_thumbnails">থাম্বনেইল</string>
+    <string name="settings_storage_drive_not_connected">সংযুক্ত নয়</string>
+    <string name="settings_storage_drive_unavailable">তথ্য পাওয়া যায়নি</string>
+    <string name="settings_storage_drive_used_only">%1$s ব্যবহৃত</string>
+    <string name="settings_storage_drive_used_of">%2$s-এর মধ্যে %1$s</string>
+    <string name="settings_storage_error_title">স্টোরেজ তথ্য পাওয়া যায়নি</string>
+    <string name="settings_cache_limit_formatted">অফলাইন ক্যাশ সীমা: %1$s</string>
+    <string name="settings_cache_used_of">%2$s-এর মধ্যে %1$s ব্যবহৃত</string>
+    <string name="settings_cache_preset_250mb">২৫০ MB</string>
+    <string name="settings_cache_preset_500mb">৫০০ MB</string>
+    <string name="settings_cache_preset_1gb">১ GB</string>
+    <string name="settings_cache_preset_2gb">২ GB</string>
+    <string name="settings_cache_custom">কাস্টম</string>
+    <string name="settings_cache_custom_title">কাস্টম অফলাইন ক্যাশ সীমা</string>
+    <string name="settings_cache_custom_desc">৫০ MB থেকে ৫০ GB-এর মধ্যে যেকোনো সীমা লিখুন।</string>
+    <string name="settings_cache_custom_hint">ক্যাশ সীমা</string>
+    <string name="settings_cache_unit_label">একক</string>
+    <string name="settings_cache_unit_mb">MB</string>
+    <string name="settings_cache_unit_gb">GB</string>
+    <string name="settings_clear_offline_cache">অফলাইন ক্যাশ পরিষ্কার করুন</string>
+    <string name="settings_clear_offline_cache_amount">অফলাইন ক্যাশ পরিষ্কার করুন (%1$s)</string>
+    <string name="settings_cache_protected_only">শুধু অফলাইনে রাখা ফাইল ক্যাশ করা আছে</string>
+    <string name="settings_wifi_only_desc">শুধু ওয়াই-ফাই সংযোগে পিডিএফ আপলোড ও ডাউনলোড হবে</string>
+    <string name="settings_about_subtitle">ভার্সন %1$s • ডেভেলপার ও আর্কিটেকচার</string>
+    <string name="about_app_version_dynamic">ভার্সন: %1$s (বিল্ড %2$d)</string>
+
+    <!-- About / Privacy / Terms / Help & Update Strings (Rule 11) -->
+    <string name="settings_cache_apply">সংরক্ষণ</string>
+    <string name="about_email_btn">ইমেইল পাঠান</string>
+    <string name="about_github_btn">গিটহাব</string>
+    <string name="about_send_email_chooser">ইমেইল পাঠান</string>
+    <string name="about_tech_stack_title">প্রযুক্তিগত ফ্রেমওয়ার্ক</string>
+
+    <string name="privacy_intro_banner">পিডিএফ লাইব্রেরি আপনার ব্যক্তিগত তথ্যের সর্বোচ্চ সুরক্ষায় প্রতিশ্রুতিবদ্ধ। কোনো ট্র্যাকিং নেই, কোনো বিজ্ঞাপন নেই এবং কোনো তথ্য বিক্রি করা হয় না।</string>
+    <string name="privacy_sec1_title">১. গুগল ড্রাইভ অনুমতি (drive.file স্কোপ)</string>
+    <string name="privacy_sec1_desc">অ্যাপটি শুধুমাত্র গুগল ড্রাইভের সবচেয়ে সীমিত https://www.googleapis.com/auth/drive.file স্কোপ ব্যবহার করে। এর ফলে পিডিএফ লাইব্রেরি শুধুমাত্র এই অ্যাপ দিয়ে তৈরি বা ওপেন করা ফাইলগুলোতেই এক্সেস পায়। আপনার গুগল ড্রাইভের ব্যক্তিগত অন্য কোনো ফাইল বা ফোল্ডার দেখার কোনো অনুমতি এই অ্যাপের নেই।</string>
+    <string name="privacy_sec2_title">২. সুরক্ষিত ফোল্ডার ও হার্ডওয়্যার এনক্রিপশন</string>
+    <string name="privacy_sec2_desc">সুরক্ষিত ফোল্ডারের ফাইলগুলো Android Keystore-এর মাধ্যমে তৈরি হার্ডওয়্যার AES-256-GCM ক্রিপ্টোগ্রাফিক কি দিয়ে এনক্রিপ্ট থাকে। এই সিক্রেট কি ডিভাইসের সুরক্ষিত চিপ (TEE/StrongBox) থেকে কখনো বের হতে পারে না। এছাড়া সুরক্ষিত স্ক্রিনগুলোতে স্ক্রিনশট ও অ্যাপ-সুইচার প্রিভিউ স্বয়ংক্রিয়ভাবে ব্লক করা থাকে।</string>
+    <string name="privacy_sec3_title">৩. অন-ডিভাইস অফলাইন অনুবাদ</string>
+    <string name="privacy_sec3_desc">ইংরেজি ও বাংলা অনুবাদ পরিচালিত হয় Google ML Kit On-Device Translation দিয়ে। মডেল ডাউনলোডের পর ডিভাইসের প্রসেসরের সাহায্যে ১০০% অফলাইনে অনুবাদ সম্পন্ন হয়। আপনি যে বাক্য সিলেক্ট বা অনুবাদ করেন, তা কোনো রিমোট এআই বা সার্ভারে কখনো পাঠানো হয় না।</string>
+    <string name="privacy_sec4_title">৪. বায়োমেট্রিক ও পিন নিরাপত্তা</string>
+    <string name="privacy_sec4_desc">অ্যাপ লকে ব্যবহার করা হয়েছে অফিশিয়াল Android BiometricPrompt। আপনার আঙুলের ছাপ বা ফেসিয়াল ডাটা সম্পূর্ণভাবে অ্যান্ড্রয়েড অপারেটিং সিস্টেমের ভেতর সুরক্ষিত থাকে, অ্যাপ কখনো সরাসরি তা পায় না। আপনার তৈরি করা পিনটি সল্টেড PBKDF2-HMAC-SHA256 দিয়ে ওয়ান-ওয়ে হ্যাশ হিসেবে সংরক্ষিত থাকে।</string>
+    <string name="privacy_sec5_title">৫. তথ্য মুছে ফেলা ও ৩০ দিনের ট্র্যাশ</string>
+    <string name="privacy_sec5_desc">অ্যাপের ভেতর যেকোনো ফাইল ডিলিট করলে তা সরাসরি মুছে যাওয়ার বদলে ট্র্যাশে জমা হয় এবং ৩০ দিন পর্যন্ত রিস্টোর করার সুযোগ থাকে। ৩০ দিন অতিবাহিত হলে স্বয়ংক্রিয়ভাবে তা লোকাল স্টোরেজ ও গুগল ড্রাইভ থেকে চিরতরে মুছে ফেলা হয়। আপনি যেকোনো সময় Delete Forever চেপে স্থায়ীভাবে মুছে ফেলতে পারেন।</string>
+    <string name="privacy_sec6_title">৬. যোগাযোগ ও জিজ্ঞাসা</string>
+    <string name="privacy_sec6_desc">গোপনীয়তা নীতি সম্পর্কে যেকোনো প্রশ্ন বা পরামর্শের জন্য সরাসরি যোগাযোগ করুন: hmabirsarkar265@gmail.com।</string>
+
+    <string name="terms_intro_banner">পিডিএফ লাইব্রেরি অ্যাপটি ব্যবহারের ক্ষেত্রে আপনার ও ডেভেলপারের পারস্পরিক অধিকার ও দায়িত্ব নিশ্চিত করতে এই শর্তাবলী প্রযোজ্য।</string>
+    <string name="terms_sec1_title">১. শর্তাবলীর গ্রহণযোগ্যতা</string>
+    <string name="terms_sec1_desc">অ্যাপটি ইনস্টল বা ব্যবহার করার মাধ্যমে আপনি এই ব্যবহারের শর্তাবলীতে সম্মতি জানাচ্ছেন। আপনি যদি এতে সম্মত না হন, তবে অনুগ্রহ করে অ্যাপটি ব্যবহার করবেন না।</string>
+    <string name="terms_sec2_title">২. ডকুমেন্টের সম্পূর্ণ মালিকানা</string>
+    <string name="terms_sec2_desc">অ্যাপে আপনার পড়া, তৈরি করা বা সিঙ্ক করা সকল পিডিএফ ফাইল ও নোটসের ১০০% একক মালিকানা আপনার। পিডিএফ লাইব্রেরি বা ডেভেলপার আপনার ডকুমেন্টের ওপর কোনো অধিকার দাবি করে না।</string>
+    <string name="terms_sec3_title">৩. গুগল ড্রাইভ ক্লাউড সিঙ্ক</string>
+    <string name="terms_sec3_desc">ড্রাইভ ক্লাউড ব্যাকআপ শুধুমাত্র অফিসিয়াল drive.file স্কোপ ব্যবহার করে এবং এর সার্ভিস গুগলের নিজস্ব সেবা শর্তাবলী (Google Terms of Service) অনুযায়ী পরিচালিত হয়।</string>
+    <string name="terms_sec4_title">৪. ব্যবহারকারীর নিরাপত্তা ও দায়িত্ব</string>
+    <string name="terms_sec4_desc">আপনার ডিভাইসের লক, আঙুলের ছাপ বা অ্যাপ লক পিন নিরাপদ রাখা আপনার দায়িত্ব। বেআইনি বা কপিরাইট লঙ্ঘনকারী কোনো কাজে অ্যাপটি ব্যবহার করা যাবে না।</string>
+    <string name="terms_sec5_title">৫. ওয়ারেন্টির সীমাবদ্ধতা</string>
+    <string name="terms_sec5_desc">অ্যাপটি AS IS ভিত্তিতে প্রদান করা হয়েছে। সর্বোচ্চ সুরক্ষা নিশ্চিত করার চেষ্টা করা হলেও কোনো অপ্রত্যাশিত ডিভাইস ত্রুটি বা থার্ড-পার্টি করাপ্টেড ফাইলের ক্ষতির দায় ডেভেলপারের ওপর বর্তাবে না।</string>
+    <string name="terms_sec6_title">৬. যোগাযোগ ও সহায়তা</string>
+    <string name="terms_sec6_desc">শর্তাবলী সম্পর্কে যেকোনো আইনি জিজ্ঞাসা বা পরামর্শের জন্য যোগাযোগ করুন: hmabirsarkar265@gmail.com।</string>
+
+    <string name="faq_q1">পিডিএফ ফাইল কীভাবে অ্যাপে ইম্পোর্ট করব?</string>
+    <string name="faq_a1">আমার পিডিএফ বা হোম স্ক্রিনের নিচে থাকা + বাটনে ট্যাপ করে আপনার ফোনের ফাইল ম্যানেজার বা ডাউনলোড ফোল্ডার থেকে যেকোনো পিডিএফ সিলেক্ট করতে পারেন। এছাড়া হোয়াটসঅ্যাপ, টেলিগ্রাম বা ড্রাইভ থেকে Share বাটনে ট্যাপ করে সরাসরি পিডিএফ লাইব্রেরিতে পাঠাতে পারেন।</string>
+    <string name="faq_q2">গুগল ড্রাইভে লগইন করা কি বাধ্যতামূলক?</string>
+    <string name="faq_a2">না, একদমই নয়। পিডিএফ লাইব্রেরি সম্পূর্ণ অফলাইন-ফার্স্ট। আপনি লগইন না করেই যেকোনো পিডিএফ পড়া, হাইলাইট করা, নোট নেওয়া, বুকমার্ক দেওয়া ও অফলাইন অনুবাদ উপভোগ করতে পারবেন। শুধুমাত্র ক্লাউড ব্যাকআপ ও একাধিক ডিভাইসে সিঙ্ক রাখার জন্য গুগল ড্রাইভ লগইন অপশনাল।</string>
+    <string name="faq_q3">ফোন থেকে মূল ফাইল ডিলিট হয়ে গেলে কি অ্যাপ থেকেও মুছে যাবে?</string>
+    <string name="faq_a3">না! যখনই আপনি কোনো পিডিএফ ইম্পোর্ট করেন, অ্যাপটি ফাইলটিকে নিজের সুরক্ষিত লোকাল স্যান্ডবক্সে কপি করে নেয়। তাই ফোনের ডাউনলোড ফোল্ডার থেকে ফাইল মুছে গেলেও পিডিএফ লাইব্রেরিতে আপনার কপি ১০০% অক্ষত থাকবে।</string>
+    <string name="faq_q4">এনোটেশন কীভাবে কাজ করে? মূল পিডিএফ কি নষ্ট হবে?</string>
+    <string name="faq_a4">এনোটেশন (যেমন হাইলাইট, আন্ডারলাইন, স্টিকি নোট, বুকমার্ক) কখনোই মূল পিডিএফ ফাইলকে ওভাররাইট বা পরিবর্তন করে না! এগুলো ডাটাবেজে আলাদাভাবে এবং গুগল ড্রাইভে JSON সাইডকার হিসেবে সিঙ্ক থাকে। যদি এনোটেশনসহ কাউকে পাঠাতে চান, রিডার মেনু থেকে Save Annotated Copy চাপলেই নতুন পিডিএফ তৈরি হবে।</string>
+    <string name="faq_q5">৩০ দিনের ট্র্যাশ সিস্টেম কীভাবে কাজ করে?</string>
+    <string name="faq_a5">অ্যাপে যেকোনো ফাইল ডিলিট করলে তা সরাসরি মোছার বদলে ট্র্যাশে জমা থাকে। আপনি চাইলে ৩০ দিনের মধ্যে যেকোনো মুহূর্তে তা Restore করতে পারেন। ৩০ দিন পার হলে ব্যাকগ্রাউন্ড স্বয়ংক্রিয়ভাবে ফোন ও ড্রাইভ থেকে স্থায়ীভাবে ফাইলটি মুছে দেবে।</string>
+    <string name="faq_q6">অফলাইন ক্যাশ সীমা কীভাবে কাজ করে? ফাইল হারিয়ে যাবে কি?</string>
+    <string name="faq_a6">কখনোই কোনো ফাইল হারাবে না। আপনি যে ক্যাশ সীমা (যেমন ৫০০ মেগাবাইট) নির্ধারণ করবেন, লোকাল ক্যাশ তার বেশি হলে অ্যাপটি শুধু সেই ফাইলগুলোর ভিউ ক্যাশ খালি করে যেগুলো ইতোমধ্যে গুগল ড্রাইভে নিরাপদে আপলোড করা আছে। Keep Offline ফাইল, ফেভারিট এবং আপলোডের অপেক্ষায় থাকা ফাইল কখনো মোছা হয় না।</string>
+    <string name="faq_q7">অফলাইনে ইংরেজি ও বাংলা অনুবাদ কীভাবে ব্যবহার করব?</string>
+    <string name="faq_a7">টুলস স্ক্রিন থেকে একবার বাংলা মডেল ডাউনলোড করে নিন (~৩০ মেগাবাইট)। এরপর যেকোনো পিডিএফ পড়ার সময় যে বাক্যাংশ অনুবাদ করতে চান, সেটির ওপর ট্যাপ করে Translate নির্বাচন করুন—ইন্টারনেট ছাড়াই অনুবাদ দেখতে পাবেন।</string>
+    <string name="faq_q8">সুরক্ষিত ফোল্ডার (Secure Folder) কতটা নিরাপদ?</string>
+    <string name="faq_a8">সুরক্ষিত ফোল্ডারে থাকা প্রতিটি ফাইল অ্যান্ড্রয়েড কিস্টোরে সংরক্ষিত ইউনিক ২৫৬-বিট AES-GCM কী দ্বারা এনক্রিপ্ট করা হয়। ডিভাইস আনলক থাকলেও বাইরের কোনো ফাইল ম্যানেজার বা অ্যাপ এই ফাইল পড়তে পারবে না। এছাড়া স্ক্রিনশট তোলাও সিস্টেম লেভেলে নিষিদ্ধ থাকে।</string>
+    <string name="faq_q9">ওয়াই-ফাই অনলি সিঙ্ক কীভাবে মোবাইল ডেটা বাঁচায়?</string>
+    <string name="faq_a9">সেটিংস থেকে শুধু ওয়াই-ফাই সিঙ্ক চালু রাখলে বড় পিডিএফ ফাইল আপলোড ও ব্যাকগ্রাউন্ড সিঙ্ক শুধুমাত্র আনমিটারড ওয়াই-ফাই নেটওয়ার্কেই কাজ করবে, ফলে আপনার মোবাইল ডেটা খরচ হবে না।</string>
+    <string name="faq_q10">অ্যাপ লক পিন ভুলে গেলে বা পরিবর্তন করতে চাইলে কী করব?</string>
+    <string name="faq_a10">সেটিংস স্ক্রিনে অ্যাপ লক → পিন লক অপশনে গিয়ে যেকোনো সময় আপনার ৪ থেকে ৬ সংখ্যার নতুন নিরাপত্তা পিন সেট বা পরিবর্তন করতে পারবেন।</string>
+
+    <string name="update_required_title">অ্যাপ আপডেট আবশ্যক</string>
+    <string name="update_required_desc">পিডিএফ লাইব্রেরির একটি নতুন ভার্সন প্রকাশিত হয়েছে। অ্যাপটি ব্যবহার চালিয়ে যেতে অনুগ্রহ করে আপডেট করুন।</string>
+    <string name="update_current_label">বর্তমান ভার্সন</string>
+    <string name="update_new_label">নতুন ভার্সন</string>
+    <string name="update_whats_new">নতুন কী আছে:</string>
+    <string name="update_downloading_pct">ডাউনলোড হচ্ছে: %1$d%%</string>
+    <string name="update_retry_download">আবার চেষ্টা করুন</string>
+    <string name="update_install_perm_desc">অ্যাপ ইনস্টল করার জন্য সেটিংস থেকে অনুমতি প্রয়োজন। অনুমতি দিন বাটনে চাপ দিয়ে অনুমতি চালু করুন।</string>
+    <string name="update_grant_permission">অনুমতি দিন (Settings)</string>
+    <string name="update_install_now">এখনই ইনস্টল করুন</string>
+    <string name="update_now">এখনই আপডেট করুন</string>
+    <string name="update_open_browser">ব্রাউজারে রিলিজ পেজ খুলুন</string>
 </resources>

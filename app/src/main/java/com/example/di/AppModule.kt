@@ -47,7 +47,13 @@ object AppModule {
             context,
             PdfLibraryDatabase::class.java,
             "pdf_library.db"
-        ).fallbackToDestructiveMigration(dropAllTables = true)
+        )
+            .addMigrations(
+                com.example.data.local.MIGRATION_1_2,
+                com.example.data.local.MIGRATION_2_3,
+                com.example.data.local.MIGRATION_3_4
+            )
+            .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
 
     @Provides

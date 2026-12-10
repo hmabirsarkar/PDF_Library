@@ -111,3 +111,9 @@ fun PdfLibraryTheme(
         content = content
     )
 }
+
+/**
+ * Custom design token extension for Card surface color matching the current active theme.
+ */
+val androidx.compose.material3.ColorScheme.card: androidx.compose.ui.graphics.Color
+    get() = this.surfaceContainer

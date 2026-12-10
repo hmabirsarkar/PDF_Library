@@ -8,7 +8,11 @@ import kotlinx.coroutines.flow.Flow
  */
 interface SecurityRepository {
     fun hasPinConfigured(): Flow<Boolean>
+    fun observeFailedAttempts(): Flow<Int>
+    fun observeLockoutUntilMillis(): Flow<Long>
     suspend fun savePin(pin: String): AppResult<Unit>
     suspend fun verifyPin(pin: String): AppResult<Boolean>
     suspend fun clearPin(): AppResult<Unit>
+    suspend fun registerFailedAttempt(nowMillis: Long): AppResult<Long>
+    suspend fun resetLockout(): AppResult<Unit>
 }

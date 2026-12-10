@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
@@ -41,6 +42,7 @@ data class LibraryUiState(
     val folders: List<Folder> = emptyList(),
     val allFolders: List<Folder> = emptyList(),
     val files: List<PdfFile> = emptyList(),
+    val secureFileCount: Int = 0,
     val searchQuery: String = "",
     val showFavoritesOnly: Boolean = false
 )
@@ -81,6 +83,7 @@ class LibraryViewModel @Inject constructor(
         childFoldersFlow,
         folderRepository.observeAllFolders(),
         pdfRepository.observeAllActivePdfs(),
+        pdfRepository.observeEncryptedPdfs().map { it.size },
         _searchQuery,
         _showFavoritesOnly
     ) { values ->
@@ -88,13 +91,14 @@ class LibraryViewModel @Inject constructor(
         val grid = values[1] as Boolean
         val currentFolder = values[2] as String?
         @Suppress("UNCHECKED_CAST")
-        val childFolders = values[3] as List<Folder>
+        val childFolders = (values[3] as List<Folder>).filterNot { it.isPersonalCategory }
         @Suppress("UNCHECKED_CAST")
-        val allFolders = values[4] as List<Folder>
+        val allFolders = (values[4] as List<Folder>).filterNot { it.isPersonalCategory }
         @Suppress("UNCHECKED_CAST")
         val allPdfs = values[5] as List<PdfFile>
-        val query = values[6] as String
-        val favOnly = values[7] as Boolean
+        val secureCount = values[6] as Int
+        val query = values[7] as String
+        val favOnly = values[8] as Boolean
 
         val filteredByFolder = if (query.isNotBlank() || favOnly) {
             allPdfs
@@ -131,6 +135,7 @@ class LibraryViewModel @Inject constructor(
             folders = if (query.isBlank()) childFolders else emptyList(),
             allFolders = allFolders,
             files = finalFiles,
+            secureFileCount = secureCount,
             searchQuery = query,
             showFavoritesOnly = favOnly
         )

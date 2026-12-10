@@ -40,7 +40,10 @@ class EvictCacheUseCase @Inject constructor() {
         // Tier 1: Not Keep Offline, safely uploaded, not favorite, not in top 10 recent
         // Tier 2: Only if still over limit and not Keep Offline / not pending upload, evict oldest recent/favorite cache
         val evictable = cachedFiles.filter { file ->
-            !file.isOffline && file.isSafelyUploaded
+            !file.isOffline &&
+            file.syncState != SyncState.PENDING &&
+            file.syncState != SyncState.UPLOADING &&
+            file.isSafelyUploaded
         }
 
         val tierOne = evictable
@@ -61,5 +64,49 @@ class EvictCacheUseCase @Inject constructor() {
             remainingBytes -= candidate.sizeBytes
         }
         return selected
+    }
+
+    /**
+     * Selects Drive-backed files that should be cached automatically:
+     * all favorites and the top [recentAutoCacheCount] (default 10) most recently opened files,
+     * provided they fit within the remaining [cacheLimitBytes] budget.
+     */
+    fun selectCandidatesForAutoCache(
+        files: List<PdfFile>,
+        cacheLimitBytes: Long,
+        recentAutoCacheCount: Int = 10
+    ): List<PdfFile> {
+        val currentCacheBytes = files
+            .filter { !it.cachePath.isNullOrBlank() && it.deletedAt == null }
+            .sumOf { it.sizeBytes }
+
+        val recentIds = files
+            .filter { it.deletedAt == null && !it.isSecure && !it.isEncrypted && it.lastOpenedAt != null }
+            .sortedByDescending { it.lastOpenedAt ?: 0L }
+            .take(recentAutoCacheCount)
+            .map { it.id }
+            .toSet()
+
+        val candidates = files.filter { file ->
+            file.deletedAt == null &&
+                !file.isSecure &&
+                !file.isEncrypted &&
+                !file.driveId.isNullOrBlank() &&
+                !file.hasLocalCopy &&
+                (file.isFavorite || file.id in recentIds)
+        }.sortedWith(
+            compareByDescending<PdfFile> { it.isFavorite }
+                .thenByDescending { it.lastOpenedAt ?: it.updatedAt }
+        )
+
+        var projectedBytes = currentCacheBytes
+        val toDownload = mutableListOf<PdfFile>()
+        for (candidate in candidates) {
+            if (projectedBytes + candidate.sizeBytes <= cacheLimitBytes) {
+                toDownload += candidate
+                projectedBytes += candidate.sizeBytes
+            }
+        }
+        return toDownload
     }
 }

@@ -136,7 +136,7 @@ fun ForceUpdateDialog(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
-                    text = if (isBn) "অ্যাপ আপডেট আবশ্যক" else "App Update Required",
+                    text = stringResource(R.string.update_required_title),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -146,10 +146,7 @@ fun ForceUpdateDialog(
                 Spacer(modifier = Modifier.height(6.dp))
 
                 Text(
-                    text = if (isBn)
-                        "পিডিএফ লাইব্রেরির একটি নতুন ভার্সন প্রকাশিত হয়েছে। অ্যাপটি ব্যবহার চালিয়ে যেতে অনুগ্রহ করে আপডেট করুন।"
-                    else
-                        "A critical new version of PDF Library is available. You must update to continue using the application.",
+                    text = stringResource(R.string.update_required_desc),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -174,7 +171,7 @@ fun ForceUpdateDialog(
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                text = if (isBn) "বর্তমান ভার্সন" else "Current",
+                                text = stringResource(R.string.update_current_label),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -195,7 +192,7 @@ fun ForceUpdateDialog(
 
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                text = if (isBn) "নতুন ভার্সন" else "New Version",
+                                text = stringResource(R.string.update_new_label),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.SemiBold
@@ -242,7 +239,7 @@ fun ForceUpdateDialog(
                         ) {
                             item {
                                 Text(
-                                    text = if (isBn) "নতুন কী আছে:" else "What's New:",
+                                    text = stringResource(R.string.update_whats_new),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
@@ -282,10 +279,10 @@ fun ForceUpdateDialog(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = if (isBn)
-                                        "ডাউনলোড হচ্ছে: ${(state.downloadProgress * 100).toInt()}%"
-                                    else
-                                        "Downloading: ${(state.downloadProgress * 100).toInt()}%",
+                                    text = stringResource(
+                                        R.string.update_downloading_pct,
+                                        (state.downloadProgress * 100).toInt()
+                                    ),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.primary
@@ -330,7 +327,7 @@ fun ForceUpdateDialog(
                         ) {
                             Icon(Icons.Filled.Refresh, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(if (isBn) "আবার চেষ্টা করুন" else "Retry Download")
+                            Text(stringResource(R.string.update_retry_download))
                         }
                     }
 
@@ -347,10 +344,7 @@ fun ForceUpdateDialog(
                             ) {
                                 Icon(Icons.Filled.Security, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
                                 Text(
-                                    text = if (isBn)
-                                        "অ্যাপ ইনস্টল করার জন্য সেটিংস থেকে অনুমতি প্রয়োজন। 'অনুমতি দিন' বাটনে চাপ দিয়ে অনুমতি চালু করুন।"
-                                    else
-                                        "Unknown app install permission required. Tap below to enable in Settings, then tap Install.",
+                                    text = stringResource(R.string.update_install_perm_desc),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer
                                 )
@@ -366,7 +360,7 @@ fun ForceUpdateDialog(
                         ) {
                             Icon(Icons.Filled.Security, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(if (isBn) "অনুমতি দিন (Settings)" else "Grant Permission")
+                            Text(stringResource(R.string.update_grant_permission))
                         }
                     }
 
@@ -384,7 +378,7 @@ fun ForceUpdateDialog(
                             Icon(Icons.Filled.DownloadDone, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = if (isBn) "এখনই ইনস্টল করুন" else "Install Update Now",
+                                text = stringResource(R.string.update_install_now),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
                             )
@@ -405,7 +399,7 @@ fun ForceUpdateDialog(
                             Icon(Icons.Filled.Download, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = if (isBn) "এখনই আপডেট করুন" else "Update Now",
+                                text = stringResource(R.string.update_now),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
@@ -424,7 +418,7 @@ fun ForceUpdateDialog(
                     Icon(Icons.Filled.OpenInBrowser, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = if (isBn) "ব্রাউজারে রিলিজ পেজ খুলুন" else "Open in Browser",
+                        text = stringResource(R.string.update_open_browser),
                         style = MaterialTheme.typography.labelMedium
                     )
                 }

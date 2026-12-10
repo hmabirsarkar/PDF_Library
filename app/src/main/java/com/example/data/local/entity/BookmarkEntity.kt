@@ -29,8 +29,8 @@ data class BookmarkEntity(
     val fileId: String,
     @ColumnInfo(name = "page")
     val page: Int,
-    @ColumnInfo(name = "label")
-    val label: String,
+    @ColumnInfo(name = "label", defaultValue = "''")
+    val label: String = "",
     @ColumnInfo(name = "created_at")
     val createdAt: Long
 )

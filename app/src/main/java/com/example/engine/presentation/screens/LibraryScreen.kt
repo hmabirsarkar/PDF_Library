@@ -2,23 +2,25 @@ package com.example.presentation.screens
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CreateNewFolder
@@ -30,6 +32,7 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.OfflinePin
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -63,14 +66,17 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.domain.model.Folder
 import com.example.domain.model.PdfFile
+import com.example.presentation.components.AppHeader
+import com.example.presentation.components.EmptyState
 import com.example.presentation.components.PdfGridItemCard
 import com.example.presentation.components.PdfListItemCard
+import com.example.presentation.components.SectionCard
 import com.example.presentation.viewmodel.LibraryTab
 import com.example.presentation.viewmodel.LibraryUiState
 
 /**
  * My PDFs library screen with All/Offline/Drive-only tabs, nested folders,
- * Personal Documents category, grid/list toggle, and Quick Import FAB.
+ * one locked Secure Folder entry row, grid/list toggle, and Quick Import FAB.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -80,6 +86,7 @@ fun LibraryScreen(
     onToggleGridList: () -> Unit,
     onToggleFavoritesFilter: () -> Unit,
     onOpenFolder: (String?) -> Unit,
+    onOpenSecureFolder: () -> Unit,
     onCreateFolder: (String) -> Unit,
     onRenameFolder: (String, String) -> Unit,
     onDeleteFolder: (String) -> Unit,
@@ -97,8 +104,43 @@ fun LibraryScreen(
     var actionFile by remember { mutableStateOf<PdfFile?>(null) }
     var movingFile by remember { mutableStateOf<PdfFile?>(null) }
 
+    val showSecureFolderRow = uiState.currentFolderId == null &&
+        uiState.searchQuery.isBlank() &&
+        !uiState.showFavoritesOnly &&
+        uiState.selectedTab == LibraryTab.ALL
+
     Scaffold(
         modifier = modifier,
+        topBar = {
+            AppHeader(
+                title = stringResource(R.string.library_title),
+                showBack = false,
+                actions = {
+                    IconButton(
+                        onClick = { showNewFolderDialog = true },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("library_new_folder_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.CreateNewFolder,
+                            contentDescription = stringResource(R.string.library_new_folder)
+                        )
+                    }
+                    IconButton(
+                        onClick = onToggleGridList,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("library_grid_list_toggle")
+                    ) {
+                        Icon(
+                            imageVector = if (uiState.isGridView) Icons.AutoMirrored.Filled.ViewList else Icons.Filled.GridView,
+                            contentDescription = null
+                        )
+                    }
+                }
+            )
+        },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onQuickImportClick,
@@ -118,39 +160,6 @@ fun LibraryScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.library_title),
-                    style = MaterialTheme.typography.headlineSmall
-                )
-                Row {
-                    IconButton(
-                        onClick = { showNewFolderDialog = true },
-                        modifier = Modifier.testTag("library_new_folder_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.CreateNewFolder,
-                            contentDescription = stringResource(R.string.library_new_folder)
-                        )
-                    }
-                    IconButton(
-                        onClick = onToggleGridList,
-                        modifier = Modifier.testTag("library_grid_list_toggle")
-                    ) {
-                        Icon(
-                            imageVector = if (uiState.isGridView) Icons.AutoMirrored.Filled.ViewList else Icons.Filled.GridView,
-                            contentDescription = null
-                        )
-                    }
-                }
-            }
-
             TabRow(selectedTabIndex = uiState.selectedTab.ordinal) {
                 Tab(
                     selected = uiState.selectedTab == LibraryTab.ALL,
@@ -207,18 +216,16 @@ fun LibraryScreen(
                 }
             }
 
-            if (uiState.folders.isEmpty() && uiState.files.isEmpty()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+            val isCompletelyEmpty = !showSecureFolderRow && uiState.folders.isEmpty() && uiState.files.isEmpty()
+            if (isCompletelyEmpty) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = stringResource(R.string.library_empty),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    EmptyState(
+                        icon = Icons.Filled.PictureAsPdf,
+                        title = stringResource(R.string.empty_state_default_title),
+                        message = stringResource(R.string.library_empty)
                     )
                 }
             } else if (uiState.isGridView) {
@@ -229,6 +236,14 @@ fun LibraryScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
+                    if (showSecureFolderRow) {
+                        item(key = "secure_folder_row", span = { GridItemSpan(maxLineSpan) }) {
+                            SecureFolderLibraryRow(
+                                fileCount = uiState.secureFileCount,
+                                onClick = onOpenSecureFolder
+                            )
+                        }
+                    }
                     items(uiState.folders, key = { "f_${it.id}" }) { folder ->
                         FolderRowCard(
                             folder = folder,
@@ -252,6 +267,14 @@ fun LibraryScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
+                    if (showSecureFolderRow) {
+                        item(key = "secure_folder_row") {
+                            SecureFolderLibraryRow(
+                                fileCount = uiState.secureFileCount,
+                                onClick = onOpenSecureFolder
+                            )
+                        }
+                    }
                     items(uiState.folders, key = { "f_${it.id}" }) { folder ->
                         FolderRowCard(
                             folder = folder,
@@ -388,6 +411,50 @@ fun LibraryScreen(
 }
 
 @Composable
+private fun SecureFolderLibraryRow(
+    fileCount: Int,
+    onClick: () -> Unit
+) {
+    SectionCard(
+        onClick = onClick,
+        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+        modifier = Modifier.testTag("library_secure_folder_row")
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Lock,
+                contentDescription = stringResource(R.string.secure_folder_row_title),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(26.dp)
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 12.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.secure_folder_row_title),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    text = stringResource(R.string.secure_folder_file_count, fileCount),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
 private fun FolderRowCard(
     folder: Folder,
     onClick: () -> Unit,
@@ -399,11 +466,7 @@ private fun FolderRowCard(
             .fillMaxWidth()
             .clickable(onClick = onClick),
         colors = CardDefaults.cardColors(
-            containerColor = if (folder.isPersonalCategory) {
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-            } else {
-                MaterialTheme.colorScheme.surfaceContainer
-            }
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
         )
     ) {
         Row(
@@ -413,30 +476,28 @@ private fun FolderRowCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                imageVector = if (folder.isPersonalCategory) Icons.Filled.Lock else Icons.Filled.Folder,
+                imageVector = Icons.Filled.Folder,
                 contentDescription = folder.name,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(26.dp)
             )
             Spacer(modifier = Modifier.width(12.dp))
             Text(
-                text = if (folder.isPersonalCategory) stringResource(R.string.library_personal_docs) else folder.name,
+                text = folder.name,
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f)
             )
-            if (!folder.isPersonalCategory) {
-                IconButton(onClick = onRename) {
-                    Icon(
-                        imageVector = Icons.Filled.MoreVert,
-                        contentDescription = stringResource(R.string.library_rename)
-                    )
-                }
-                IconButton(onClick = onDelete) {
-                    Icon(
-                        imageVector = Icons.Filled.DeleteOutline,
-                        contentDescription = stringResource(R.string.library_delete)
-                    )
-                }
+            IconButton(onClick = onRename) {
+                Icon(
+                    imageVector = Icons.Filled.MoreVert,
+                    contentDescription = stringResource(R.string.library_rename)
+                )
+            }
+            IconButton(onClick = onDelete) {
+                Icon(
+                    imageVector = Icons.Filled.DeleteOutline,
+                    contentDescription = stringResource(R.string.library_delete)
+                )
             }
         }
     }
