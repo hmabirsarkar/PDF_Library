@@ -70,6 +70,7 @@ import com.example.R
 import com.example.domain.model.UpdateState
 import com.example.presentation.components.AppBottomNavDestinations
 import com.example.presentation.components.AppBottomNavigationBar
+import com.example.presentation.components.DuplicatePdfDialog
 import com.example.presentation.screens.CloudScreen
 import com.example.presentation.screens.ForceUpdateDialog
 import com.example.presentation.screens.HomeScreen
@@ -295,9 +296,11 @@ fun PdfLibraryRoot(
                         val vm: HomeViewModel = hiltViewModel()
                         val state by vm.uiState.collectAsStateWithLifecycle()
                         val importLauncher = rememberLauncherForActivityResult(
-                            ActivityResultContracts.OpenDocument()
-                        ) { uri ->
-                            uri?.let { vm.importPdf(it.toString()) }
+                            ActivityResultContracts.OpenMultipleDocuments()
+                        ) { uris ->
+                            if (uris.isNotEmpty()) {
+                                vm.importPdfs(uris.map { it.toString() })
+                            }
                         }
 
                         LaunchedEffect(Unit) {
@@ -305,38 +308,7 @@ fun PdfLibraryRoot(
                                 when (ev) {
                                     is HomeEvent.OpenPdf -> navController.navigate(NavRoute.Reader(ev.fileId))
                                     is HomeEvent.ShowMessage -> snackbarHostState.showSnackbar(ev.message)
-                                }
-                            }
-                        }
-
-                        HomeScreen(
-                            uiState = state,
-                            onSearchQueryChange = vm::onSearchQueryChange,
-                            onLocalImportClick = { importLauncher.launch(arrayOf("application/pdf")) },
-                            onGoogleDriveClick = { navigateToTopDestination(NavRoute.Cloud) },
-                            onSyncNowClick = vm::triggerSyncNow,
-                            onOpenPdf = { fileId -> navController.navigate(NavRoute.Reader(fileId)) }
-                        )
-                    }
-
-                    composable<NavRoute.Library> {
-                        val vm: LibraryViewModel = hiltViewModel()
-                        val state by vm.uiState.collectAsStateWithLifecycle()
-                        val importLauncher = rememberLauncherForActivityResult(
-                            ActivityResultContracts.OpenDocument()
-                        ) { uri ->
-                            uri?.let { vm.importPdf(it.toString()) }
-                        }
-
-                        BackHandler(enabled = state.currentFolderId != null) {
-                            vm.navigateUpFolder()
-                        }
-
-                        LaunchedEffect(Unit) {
-                            vm.events.collect { ev ->
-                                when (ev) {
-                                    is LibraryEvent.ShowMessage -> snackbarHostState.showSnackbar(ev.message)
-                                    is LibraryEvent.SharePdfUri -> {
+                                    is HomeEvent.SharePdfUri -> {
                                         val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                             type = "application/pdf"
                                             putExtra(Intent.EXTRA_STREAM, ev.uri)
@@ -349,10 +321,79 @@ fun PdfLibraryRoot(
                             }
                         }
 
+                        HomeScreen(
+                            uiState = state,
+                            loadThumbnail = vm::loadThumbnail,
+                            onSearchQueryChange = vm::onSearchQueryChange,
+                            onToggleGridList = vm::toggleGridList,
+                            onSetSortOrder = vm::setSortOrder,
+                            onLocalImportClick = { importLauncher.launch(arrayOf("application/pdf")) },
+                            onGoogleDriveClick = { navigateToTopDestination(NavRoute.Cloud) },
+                            onSyncNowClick = vm::triggerSyncNow,
+                            onRetrySyncClick = vm::retryFailedSync,
+                            onOpenPdf = { fileId -> navController.navigate(NavRoute.Reader(fileId)) },
+                            onToggleFavorite = vm::toggleFavorite,
+                            onSetKeepOffline = vm::setKeepOffline,
+                            onRenamePdf = vm::renamePdf,
+                            onMoveToFolder = vm::moveFileToFolder,
+                            onMoveToTrash = vm::moveToTrash,
+                            onSharePdf = vm::sharePdf,
+                            onConfirmDuplicateImport = vm::confirmDuplicateImport,
+                            onDismissDuplicateImport = vm::dismissDuplicateImport
+                        )
+                    }
+
+                    composable<NavRoute.Library> {
+                        val vm: LibraryViewModel = hiltViewModel()
+                        val state by vm.uiState.collectAsStateWithLifecycle()
+                        val importLauncher = rememberLauncherForActivityResult(
+                            ActivityResultContracts.OpenMultipleDocuments()
+                        ) { uris ->
+                            if (uris.isNotEmpty()) {
+                                vm.importPdfs(uris.map { it.toString() })
+                            }
+                        }
+
+                        BackHandler(enabled = !state.isSelectionMode && state.currentFolderId != null) {
+                            vm.navigateUpFolder()
+                        }
+
+                        LaunchedEffect(Unit) {
+                            vm.events.collect { ev ->
+                                when (ev) {
+                                    is LibraryEvent.ShowMessage -> snackbarHostState.showSnackbar(ev.message)
+                                    is LibraryEvent.SharePdfUris -> {
+                                        val shareIntent = if (ev.uris.size == 1) {
+                                            Intent(Intent.ACTION_SEND).apply {
+                                                type = "application/pdf"
+                                                putExtra(Intent.EXTRA_STREAM, ev.uris.first())
+                                                putExtra(Intent.EXTRA_SUBJECT, ev.title)
+                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            }
+                                        } else {
+                                            Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                                                type = "application/pdf"
+                                                putParcelableArrayListExtra(
+                                                    Intent.EXTRA_STREAM,
+                                                    ArrayList(ev.uris)
+                                                )
+                                                putExtra(Intent.EXTRA_SUBJECT, ev.title)
+                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            }
+                                        }
+                                        context.startActivity(Intent.createChooser(shareIntent, ev.title))
+                                    }
+                                }
+                            }
+                        }
+
                         LibraryScreen(
                             uiState = state,
+                            loadThumbnail = vm::loadThumbnail,
                             onSelectTab = vm::selectTab,
+                            onSearchQueryChange = vm::onSearchQueryChange,
                             onToggleGridList = vm::toggleGridList,
+                            onSetSortOrder = vm::setSortOrder,
                             onToggleFavoritesFilter = vm::toggleFavoritesFilter,
                             onOpenFolder = vm::openFolder,
                             onOpenSecureFolder = { navController.navigate(NavRoute.SecureFolder) },
@@ -360,11 +401,22 @@ fun PdfLibraryRoot(
                             onRenameFolder = vm::renameFolder,
                             onDeleteFolder = vm::deleteFolder,
                             onOpenPdf = { fileId -> navController.navigate(NavRoute.Reader(fileId)) },
+                            onRenamePdf = vm::renamePdf,
                             onToggleFavorite = vm::toggleFavorite,
                             onSetKeepOffline = vm::setKeepOffline,
                             onMoveToFolder = vm::moveFileToFolder,
                             onMoveToTrash = vm::moveToTrash,
                             onSharePdf = vm::sharePdf,
+                            onEnterSelection = vm::enterSelection,
+                            onToggleFileSelection = vm::toggleFileSelection,
+                            onSelectAllVisible = vm::selectAllVisible,
+                            onClearSelection = vm::clearSelection,
+                            onMoveSelectedToTrash = vm::moveSelectedToTrash,
+                            onMoveSelectedToFolder = vm::moveSelectedToFolder,
+                            onSetSelectedKeepOffline = vm::setSelectedKeepOffline,
+                            onShareSelectedPdfs = vm::shareSelectedPdfs,
+                            onConfirmDuplicateImport = vm::confirmDuplicateImport,
+                            onDismissDuplicateImport = vm::dismissDuplicateImport,
                             onQuickImportClick = { importLauncher.launch(arrayOf("application/pdf")) }
                         )
                     }
@@ -500,6 +552,7 @@ fun PdfLibraryRoot(
                             onToggleBookmark = vm::toggleBookmarkCurrentPage,
                             onSaveNewCopy = vm::saveAnnotatedCopy,
                             onSharePdf = vm::shareCurrentPdf,
+                            onSubmitPassword = vm::submitPassword,
                             showTranslationSheet = showTranslationSheet,
                             onDismissTranslationSheet = { showTranslationSheet = false }
                         )
@@ -540,6 +593,7 @@ fun PdfLibraryRoot(
                         val state by vm.uiState.collectAsStateWithLifecycle()
                         val gateVm: LockGateViewModel = hiltViewModel()
                         val gateState by gateVm.uiState.collectAsStateWithLifecycle()
+                        var showVaultResetTrigger by remember { mutableStateOf(false) }
 
                         val secureImportLauncher = rememberLauncherForActivityResult(
                             ActivityResultContracts.OpenDocument()
@@ -561,6 +615,7 @@ fun PdfLibraryRoot(
                                 when (ev) {
                                     is LockGateEvent.Unlocked,
                                     is LockGateEvent.VaultResetAndUnlocked -> vm.unlock()
+                                    is LockGateEvent.GoogleVerifiedForReset -> showVaultResetTrigger = true
                                 }
                             }
                         }
@@ -574,16 +629,24 @@ fun PdfLibraryRoot(
                                 onVerifyPin = gateVm::verifyPin,
                                 onBiometricSuccess = gateVm::onBiometricSuccess,
                                 onResetPinAfterBiometric = gateVm::resetPinAfterBiometric,
+                                onPrepareGoogleResetVerification = gateVm::prepareGoogleVerification,
+                                onVerifyGoogleForReset = gateVm::verifyGoogleAccountForReset,
                                 onResetVaultWithWord = gateVm::resetVaultWithConfirmation,
                                 onClearError = gateVm::clearError,
+                                showVaultResetTrigger = showVaultResetTrigger,
+                                onConsumeVaultResetTrigger = { showVaultResetTrigger = false },
                                 onBack = { navController.popBackStack() }
                             )
                         } else {
                             SecureFolderScreen(
                                 uiState = state,
                                 onBack = { navController.popBackStack() },
-                                onImportEncrypted = { secureImportLauncher.launch(arrayOf("application/pdf")) },
+                                onImportEncrypted = {
+                                    vm.suppressLockForExternalPicker()
+                                    secureImportLauncher.launch(arrayOf("application/pdf"))
+                                },
                                 onOpenEncryptedPdf = { fileId -> navController.navigate(NavRoute.Reader(fileId)) },
+                                onMoveOutOfSecureFolder = vm::moveOutOfSecureFolder,
                                 onDeleteEncryptedPdf = vm::deleteEncryptedPdf
                             )
                         }
@@ -599,11 +662,13 @@ fun PdfLibraryRoot(
             BackHandler(enabled = true) {}
             val lockVm: LockGateViewModel = hiltViewModel(key = "app_lock_gate")
             val lockState by lockVm.uiState.collectAsStateWithLifecycle()
+            var showVaultResetTrigger by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) {
                 lockVm.events.collect { ev ->
                     when (ev) {
                         is LockGateEvent.Unlocked,
                         is LockGateEvent.VaultResetAndUnlocked -> mainViewModel.unlockApp()
+                        is LockGateEvent.GoogleVerifiedForReset -> showVaultResetTrigger = true
                     }
                 }
             }
@@ -615,8 +680,12 @@ fun PdfLibraryRoot(
                 onVerifyPin = lockVm::verifyPin,
                 onBiometricSuccess = lockVm::onBiometricSuccess,
                 onResetPinAfterBiometric = lockVm::resetPinAfterBiometric,
+                onPrepareGoogleResetVerification = lockVm::prepareGoogleVerification,
+                onVerifyGoogleForReset = lockVm::verifyGoogleAccountForReset,
                 onResetVaultWithWord = lockVm::resetVaultWithConfirmation,
-                onClearError = lockVm::clearError
+                onClearError = lockVm::clearError,
+                showVaultResetTrigger = showVaultResetTrigger,
+                onConsumeVaultResetTrigger = { showVaultResetTrigger = false }
             )
         }
 
@@ -638,6 +707,14 @@ fun PdfLibraryRoot(
                     }
                     context.startActivity(intent)
                 }
+            )
+        }
+
+        mainUiState.pendingDuplicate?.let { dup ->
+            DuplicatePdfDialog(
+                existingTitle = dup.existingTitle,
+                onImportAnyway = mainViewModel::confirmIncomingDuplicateImport,
+                onCancel = mainViewModel::dismissIncomingDuplicateImport
             )
         }
     }

@@ -88,7 +88,7 @@ class FolderRepositoryImpl @Inject constructor(
         for (child in children) {
             deleteRecursively(child.id)
         }
-        pdfFileDao.clearFolderAssignment(folderId)
+        pdfFileDao.moveFolderFilesToTrash(folderId, System.currentTimeMillis())
         folderDao.deleteById(folderId)
     }
 

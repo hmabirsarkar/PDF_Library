@@ -24,9 +24,12 @@ interface PdfRepository {
     suspend fun importPdfFromUri(
         uriString: String,
         folderId: String? = null,
-        encryptInSecureFolder: Boolean = false
+        encryptInSecureFolder: Boolean = false,
+        allowDuplicate: Boolean = false
     ): AppResult<PdfFile>
 
+    suspend fun renamePdf(fileId: String, newTitle: String): AppResult<Unit>
+    suspend fun generateThumbnail(fileId: String): AppResult<String>
     suspend fun toggleFavorite(fileId: String): AppResult<Unit>
     suspend fun setKeepOffline(fileId: String, keepOffline: Boolean): AppResult<Unit>
     suspend fun moveToFolder(fileId: String, folderId: String?): AppResult<Unit>
@@ -42,5 +45,6 @@ interface PdfRepository {
     suspend fun getStorageStats(): AppResult<StorageStats>
     suspend fun getStorageBreakdown(): StorageBreakdownResult
     suspend fun getDriveQuota(): DriveQuotaResult
+    suspend fun moveOutOfSecureFolder(fileId: String, targetFolderId: String? = null): AppResult<PdfFile>
     suspend fun clearSecureFolder(): AppResult<Unit>
 }

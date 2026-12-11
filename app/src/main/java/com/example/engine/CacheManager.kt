@@ -59,12 +59,35 @@ class CacheManager @Inject constructor(
         }
     }
 
+    fun getThumbnailBitmap(fileId: String, updatedAt: Long): Bitmap? =
+        bitmapCache.get(thumbnailCacheKey(fileId, updatedAt))?.takeUnless { it.isRecycled }
+
+    fun putThumbnailBitmap(fileId: String, updatedAt: Long, bitmap: Bitmap) {
+        if (!bitmap.isRecycled) {
+            bitmapCache.put(thumbnailCacheKey(fileId, updatedAt), bitmap)
+        }
+    }
+
     fun evictBitmapsForFile(fileId: String) {
         val snapshot = bitmapCache.snapshot()
-        snapshot.keys.filter { it.startsWith("${fileId}_") }.forEach {
+        snapshot.keys.filter {
+            it.startsWith("${fileId}_") || it.startsWith("thumb_${fileId}_")
+        }.forEach {
             bitmapCache.remove(it)
         }
     }
+
+    fun deleteThumbnailsForFile(fileId: String) {
+        evictBitmapsForFile(fileId)
+        thumbnailsDir.listFiles()?.forEach { file ->
+            if (file.name.startsWith("${fileId}_")) {
+                runCatching { file.delete() }
+            }
+        }
+    }
+
+    private fun thumbnailCacheKey(fileId: String, updatedAt: Long): String =
+        "thumb_${fileId}_${updatedAt}"
 
     fun allocateImportedFile(id: String = UUID.randomUUID().toString()): File {
         return File(importedDir, "$id.pdf")
@@ -78,8 +101,8 @@ class CacheManager @Inject constructor(
         return File(cacheDir, "$id.pdf")
     }
 
-    fun allocateThumbnailFile(id: String): File {
-        return File(thumbnailsDir, "${id}_thumb.png")
+    fun allocateThumbnailFile(id: String, updatedAt: Long = 0L): File {
+        return File(thumbnailsDir, "${id}_${updatedAt}.jpg")
     }
 
     fun allocateExportFile(name: String): File {

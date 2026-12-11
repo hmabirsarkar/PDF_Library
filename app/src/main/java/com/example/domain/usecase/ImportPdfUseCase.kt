@@ -19,12 +19,14 @@ class ImportPdfUseCase @Inject constructor(
     suspend operator fun invoke(
         uriString: String,
         folderId: String? = null,
-        encryptInSecureFolder: Boolean = false
+        encryptInSecureFolder: Boolean = false,
+        allowDuplicate: Boolean = false
     ): AppResult<PdfFile> {
         val result = pdfRepository.importPdfFromUri(
             uriString = uriString,
             folderId = folderId,
-            encryptInSecureFolder = encryptInSecureFolder
+            encryptInSecureFolder = encryptInSecureFolder,
+            allowDuplicate = allowDuplicate
         )
         if (result is AppResult.Success) {
             pdfRepository.enforceCachePolicy()

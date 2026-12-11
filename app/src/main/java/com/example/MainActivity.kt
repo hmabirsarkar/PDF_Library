@@ -59,20 +59,30 @@ class MainActivity : AppCompatActivity() {
 
     private fun handlePdfIntent(intent: Intent?) {
         if (intent == null) return
-        val pdfUri: Uri? = when (intent.action) {
-            Intent.ACTION_VIEW -> intent.data
+        val pdfUris: List<Uri> = when (intent.action) {
+            Intent.ACTION_VIEW -> listOfNotNull(intent.data)
             Intent.ACTION_SEND -> {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
                 } else {
                     @Suppress("DEPRECATION")
                     intent.getParcelableExtra(Intent.EXTRA_STREAM)
                 }
+                listOfNotNull(uri)
             }
-            else -> null
+            Intent.ACTION_SEND_MULTIPLE -> {
+                val list = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+                }
+                list?.filterNotNull().orEmpty()
+            }
+            else -> emptyList()
         }
-        if (pdfUri != null) {
-            mainViewModel.handleIncomingPdfUri(pdfUri.toString())
+        if (pdfUris.isNotEmpty()) {
+            mainViewModel.handleIncomingPdfUris(pdfUris.map { it.toString() })
         }
     }
 

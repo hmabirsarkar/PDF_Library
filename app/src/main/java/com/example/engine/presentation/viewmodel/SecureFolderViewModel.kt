@@ -1,7 +1,12 @@
 package com.example.presentation.viewmodel
 
+import android.content.Context
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.R
 import com.example.domain.model.AppResult
 import com.example.domain.model.PdfFile
 import com.example.domain.repository.PdfRepository
@@ -9,6 +14,7 @@ import com.example.domain.repository.SecurityRepository
 import com.example.domain.repository.SettingsRepository
 import com.example.domain.usecase.ImportPdfUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -33,18 +39,20 @@ sealed interface SecureFolderEvent {
 
 /**
  * ViewModel for AES-256-GCM encrypted Secure Folder documents.
- * Lock state is intentionally kept in memory only so process death or leaving Secure Folder
- * always re-engages the lock gate.
+ * Lock state is intentionally kept in memory only so process death, leaving Secure Folder,
+ * or backgrounding the app always re-engages the lock gate.
  */
 @HiltViewModel
 class SecureFolderViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val pdfRepository: PdfRepository,
     private val settingsRepository: SettingsRepository,
     private val securityRepository: SecurityRepository,
     private val importPdfUseCase: ImportPdfUseCase
-) : ViewModel() {
+) : ViewModel(), DefaultLifecycleObserver {
 
     private val _isUnlocked = MutableStateFlow(false)
+    private var suppressNextBackgroundLock = false
     private val _events = MutableSharedFlow<SecureFolderEvent>()
     val events: SharedFlow<SecureFolderEvent> = _events.asSharedFlow()
 
@@ -66,6 +74,27 @@ class SecureFolderViewModel @Inject constructor(
         initialValue = SecureFolderUiState()
     )
 
+    init {
+        ProcessLifecycleOwner.get().lifecycle.addObserver(this)
+    }
+
+    override fun onStop(owner: LifecycleOwner) {
+        if (suppressNextBackgroundLock) {
+            suppressNextBackgroundLock = false
+            return
+        }
+        _isUnlocked.value = false
+    }
+
+    override fun onCleared() {
+        ProcessLifecycleOwner.get().lifecycle.removeObserver(this)
+        super.onCleared()
+    }
+
+    fun suppressLockForExternalPicker() {
+        suppressNextBackgroundLock = true
+    }
+
     fun unlock() {
         _isUnlocked.value = true
     }
@@ -78,9 +107,26 @@ class SecureFolderViewModel @Inject constructor(
         viewModelScope.launch {
             when (val res = importPdfUseCase(uriString, encryptInSecureFolder = true)) {
                 is AppResult.Success -> {
-                    _events.emit(SecureFolderEvent.ShowMessage("Encrypted & added to Secure Folder"))
+                    _events.emit(
+                        SecureFolderEvent.ShowMessage(
+                            context.getString(R.string.secure_folder_encrypted_added)
+                        )
+                    )
                     _events.emit(SecureFolderEvent.OpenPdf(res.data.id))
                 }
+                is AppResult.Error -> _events.emit(SecureFolderEvent.ShowMessage(res.failure.message))
+            }
+        }
+    }
+
+    fun moveOutOfSecureFolder(fileId: String) {
+        viewModelScope.launch {
+            when (val res = pdfRepository.moveOutOfSecureFolder(fileId)) {
+                is AppResult.Success -> _events.emit(
+                    SecureFolderEvent.ShowMessage(
+                        context.getString(R.string.secure_folder_moved_out, res.data.title)
+                    )
+                )
                 is AppResult.Error -> _events.emit(SecureFolderEvent.ShowMessage(res.failure.message))
             }
         }
@@ -89,7 +135,11 @@ class SecureFolderViewModel @Inject constructor(
     fun deleteEncryptedPdf(fileId: String) {
         viewModelScope.launch {
             when (val res = pdfRepository.permanentlyDelete(fileId)) {
-                is AppResult.Success -> _events.emit(SecureFolderEvent.ShowMessage("Deleted from Secure Folder"))
+                is AppResult.Success -> _events.emit(
+                    SecureFolderEvent.ShowMessage(
+                        context.getString(R.string.secure_folder_deleted)
+                    )
+                )
                 is AppResult.Error -> _events.emit(SecureFolderEvent.ShowMessage(res.failure.message))
             }
         }

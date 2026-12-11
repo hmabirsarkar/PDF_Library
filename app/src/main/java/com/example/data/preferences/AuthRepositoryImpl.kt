@@ -51,6 +51,7 @@ class AuthRepositoryImpl @Inject constructor(
             }
             dataStore.edit { prefs ->
                 prefs[KEY_EMAIL] = email
+                prefs[KEY_DRIVE_OWNER_EMAIL] = email
                 if (displayName != null) prefs[KEY_NAME] = displayName else prefs.remove(KEY_NAME)
                 if (photoUrl != null) prefs[KEY_PHOTO] = photoUrl else prefs.remove(KEY_PHOTO)
                 prefs[KEY_SIGNED_IN] = true
@@ -66,7 +67,13 @@ class AuthRepositoryImpl @Inject constructor(
     override suspend fun updateAccessToken(accessToken: String): AppResult<Unit> {
         return runCatching {
             val encrypted = encryptionHelper.encryptString(accessToken)
-            dataStore.edit { it[KEY_ENC_TOKEN] = encrypted }
+            dataStore.edit { prefs ->
+                prefs[KEY_ENC_TOKEN] = encrypted
+                val currentEmail = prefs[KEY_EMAIL]
+                if (!currentEmail.isNullOrBlank()) {
+                    prefs[KEY_DRIVE_OWNER_EMAIL] = currentEmail
+                }
+            }
         }.fold(
             onSuccess = { AppResult.Success(Unit) },
             onFailure = { AppResult.Error(AppFailure.Auth("Failed to securely save OAuth token", it)) }
@@ -85,9 +92,21 @@ class AuthRepositoryImpl @Inject constructor(
         )
     }
 
+    override suspend fun getDriveOwnerEmail(): String? {
+        val prefs = dataStore.data.first()
+        return prefs[KEY_EMAIL]?.takeIf { it.isNotBlank() }
+            ?: prefs[KEY_DRIVE_OWNER_EMAIL]?.takeIf { it.isNotBlank() }
+    }
+
     override suspend fun signOut(): AppResult<Unit> {
         return runCatching {
-            dataStore.edit { it.clear() }
+            dataStore.edit { prefs ->
+                prefs.remove(KEY_EMAIL)
+                prefs.remove(KEY_NAME)
+                prefs.remove(KEY_PHOTO)
+                prefs.remove(KEY_SIGNED_IN)
+                prefs.remove(KEY_ENC_TOKEN)
+            }
         }.fold(
             onSuccess = { AppResult.Success(Unit) },
             onFailure = { AppResult.Error(AppFailure.Auth("Failed to sign out cleanly", it)) }
@@ -96,6 +115,7 @@ class AuthRepositoryImpl @Inject constructor(
 
     companion object {
         private val KEY_EMAIL = stringPreferencesKey("account_email")
+        private val KEY_DRIVE_OWNER_EMAIL = stringPreferencesKey("drive_owner_email")
         private val KEY_NAME = stringPreferencesKey("account_name")
         private val KEY_PHOTO = stringPreferencesKey("account_photo")
         private val KEY_SIGNED_IN = booleanPreferencesKey("account_signed_in")

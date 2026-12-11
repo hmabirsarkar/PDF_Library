@@ -17,11 +17,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -73,8 +75,12 @@ fun LockGateScreen(
     onVerifyPin: () -> Unit,
     onBiometricSuccess: () -> Unit,
     onResetPinAfterBiometric: (String, String) -> Unit,
+    onPrepareGoogleResetVerification: () -> Unit,
+    onVerifyGoogleForReset: (android.app.Activity) -> Unit,
     onResetVaultWithWord: (String) -> Unit,
     onClearError: () -> Unit,
+    showVaultResetTrigger: Boolean = false,
+    onConsumeVaultResetTrigger: () -> Unit = {},
     onBack: (() -> Unit)? = null
 ) {
     SecureScreenEffect(enabled = true)
@@ -101,8 +107,17 @@ fun LockGateScreen(
     val promptNeg = stringResource(R.string.lock_biometric_negative)
 
     var showBiometricForgotDialog by remember { mutableStateOf(false) }
+    var showGoogleForgotDialog by remember { mutableStateOf(false) }
     var showSetNewPinAfterBiometric by remember { mutableStateOf(false) }
     var showVaultResetDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(showVaultResetTrigger) {
+        if (showVaultResetTrigger) {
+            showGoogleForgotDialog = false
+            showVaultResetDialog = true
+            onConsumeVaultResetTrigger()
+        }
+    }
 
     LaunchedEffect(activity, canShowBiometric) {
         if (activity != null && canShowBiometric) {
@@ -340,7 +355,8 @@ fun LockGateScreen(
                             if (canShowBiometric) {
                                 showBiometricForgotDialog = true
                             } else {
-                                showVaultResetDialog = true
+                                onPrepareGoogleResetVerification()
+                                showGoogleForgotDialog = true
                             }
                         },
                         modifier = Modifier.testTag("lock_forgot_pin_btn")
@@ -403,10 +419,75 @@ fun LockGateScreen(
             },
             dismissButton = {
                 TextButton(
-                    onClick = {
-                        showBiometricForgotDialog = false
-                        showVaultResetDialog = true
+                    onClick = { showBiometricForgotDialog = false }
+                ) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
+        )
+    }
+
+    if (showGoogleForgotDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                if (!uiState.isGoogleVerifying) showGoogleForgotDialog = false
+            },
+            title = {
+                Text(
+                    text = stringResource(R.string.lock_forgot_pin_google_title),
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = if (!uiState.driveOwnerEmail.isNullOrBlank()) {
+                            stringResource(R.string.lock_forgot_pin_google_msg, uiState.driveOwnerEmail)
+                        } else {
+                            stringResource(R.string.lock_forgot_pin_google_msg_any)
+                        },
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    if (!uiState.googleVerifyError.isNullOrBlank()) {
+                        Text(
+                            text = uiState.googleVerifyError,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.testTag("lock_google_verify_error")
+                        )
                     }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (activity != null) {
+                            onVerifyGoogleForReset(activity)
+                        }
+                    },
+                    enabled = !uiState.isGoogleVerifying && activity != null,
+                    modifier = Modifier.testTag("lock_google_verify_btn")
+                ) {
+                    if (uiState.isGoogleVerifying) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Filled.AccountCircle,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.lock_forgot_pin_google_btn))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showGoogleForgotDialog = false },
+                    enabled = !uiState.isGoogleVerifying
                 ) {
                     Text(stringResource(R.string.common_cancel))
                 }

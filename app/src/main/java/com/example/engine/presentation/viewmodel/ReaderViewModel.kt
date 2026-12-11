@@ -10,6 +10,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import com.example.R
 import com.example.domain.model.AnnotationType
 import com.example.domain.model.AppFailure
 import com.example.domain.model.AppLanguage
@@ -69,7 +70,9 @@ data class ReaderUiState(
     val isTranslating: Boolean = false,
     val translationSourceLang: AppLanguage = AppLanguage.ENGLISH,
     val translationTargetLang: AppLanguage = AppLanguage.BENGALI,
-    val isSavingCopy: Boolean = false
+    val isSavingCopy: Boolean = false,
+    val requiresPasswordPrompt: Boolean = false,
+    val passwordError: String? = null
 )
 
 sealed interface ReaderEvent {
@@ -114,6 +117,11 @@ class ReaderViewModel @Inject constructor(
     private val _sourceLang = MutableStateFlow(AppLanguage.ENGLISH)
     private val _targetLang = MutableStateFlow(AppLanguage.BENGALI)
     private val _isSavingCopy = MutableStateFlow(false)
+    private val _requiresPasswordPrompt = MutableStateFlow(false)
+    private val _passwordError = MutableStateFlow<String?>(null)
+    // Kept strictly in memory for the current Reader session; never persisted.
+    private var sessionPassword: String? = null
+    private var loadedPdfFile: PdfFile? = null
 
     private val _events = MutableSharedFlow<ReaderEvent>()
     val events: SharedFlow<ReaderEvent> = _events.asSharedFlow()
@@ -136,7 +144,9 @@ class ReaderViewModel @Inject constructor(
         _isTranslating,
         _sourceLang,
         _targetLang,
-        _isSavingCopy
+        _isSavingCopy,
+        _requiresPasswordPrompt,
+        _passwordError
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         ReaderUiState(
@@ -157,7 +167,9 @@ class ReaderViewModel @Inject constructor(
             isTranslating = values[14] as Boolean,
             translationSourceLang = values[15] as AppLanguage,
             translationTargetLang = values[16] as AppLanguage,
-            isSavingCopy = values[17] as Boolean
+            isSavingCopy = values[17] as Boolean,
+            requiresPasswordPrompt = values[18] as Boolean,
+            passwordError = values[19] as String?
         )
     }.stateIn(
         scope = viewModelScope,
@@ -169,27 +181,49 @@ class ReaderViewModel @Inject constructor(
         loadDocument()
     }
 
-    fun loadDocument() {
+    fun loadDocument(passwordAttempt: String? = sessionPassword) {
         viewModelScope.launch {
             _isLoading.value = true
             _offlineError.value = false
             _errorMsg.value = null
 
             val pdf = pdfRepository.getPdf(fileId)
+            loadedPdfFile = pdf
             when (val pathRes = pdfRepository.ensureReadablePath(fileId)) {
                 is AppResult.Success -> {
                     val file = File(pathRes.data)
                     _readablePath.value = pathRes.data
-                    val count = pdfiumEngine.getPageCount(file).getOrNull() ?: pdf?.pageCount ?: 1
-                    _pageCount.value = count
-                    val initial = if (requestedInitialPage >= 0) {
-                        requestedInitialPage.coerceIn(0, (count - 1).coerceAtLeast(0))
-                    } else {
-                        (pdf?.lastReadPage ?: 0).coerceIn(0, (count - 1).coerceAtLeast(0))
+                    when (val countRes = pdfiumEngine.getPageCount(file, passwordAttempt)) {
+                        is AppResult.Error -> {
+                            if (countRes.failure is AppFailure.PasswordRequired) {
+                                _requiresPasswordPrompt.value = true
+                                _passwordError.value = if (passwordAttempt != null) {
+                                    context.getString(R.string.pdf_password_incorrect)
+                                } else {
+                                    null
+                                }
+                                _isLoading.value = false
+                                return@launch
+                            } else {
+                                _errorMsg.value = countRes.failure.message
+                            }
+                        }
+                        is AppResult.Success -> {
+                            sessionPassword = passwordAttempt
+                            _requiresPasswordPrompt.value = false
+                            _passwordError.value = null
+                            val count = countRes.data
+                            _pageCount.value = count
+                            val initial = if (requestedInitialPage >= 0) {
+                                requestedInitialPage.coerceIn(0, (count - 1).coerceAtLeast(0))
+                            } else {
+                                (pdf?.lastReadPage ?: 0).coerceIn(0, (count - 1).coerceAtLeast(0))
+                            }
+                            _currentPage.value = initial
+                            pdfRepository.updateReadingProgress(fileId, initial)
+                            loadTextBlocksForPage(file, initial)
+                        }
                     }
-                    _currentPage.value = initial
-                    pdfRepository.updateReadingProgress(fileId, initial)
-                    loadTextBlocksForPage(file, initial)
                 }
                 is AppResult.Error -> {
                     if (pathRes.failure is AppFailure.OfflineUnavailable) {
@@ -204,14 +238,18 @@ class ReaderViewModel @Inject constructor(
         }
     }
 
+    fun submitPassword(password: String) {
+        loadDocument(passwordAttempt = password)
+    }
+
     suspend fun renderPageBitmap(pageIndex: Int, targetWidthPx: Int): Bitmap? {
         val path = _readablePath.value ?: return null
-        return pdfiumEngine.renderPage(fileId, File(path), pageIndex, targetWidthPx).getOrNull()
+        return pdfiumEngine.renderPage(fileId, File(path), pageIndex, targetWidthPx, sessionPassword).getOrNull()
     }
 
     suspend fun renderThumbnailBitmap(pageIndex: Int): Bitmap? {
         val path = _readablePath.value ?: return null
-        return pdfiumEngine.renderThumbnail(fileId, File(path), pageIndex).getOrNull()
+        return pdfiumEngine.renderThumbnail(fileId, File(path), pageIndex, sessionPassword).getOrNull()
     }
 
     fun goToPage(pageIndex: Int) {
@@ -227,7 +265,7 @@ class ReaderViewModel @Inject constructor(
     }
 
     private suspend fun loadTextBlocksForPage(file: File, pageIndex: Int) {
-        val blocks = pdfiumEngine.extractPageTextBlocks(file, pageIndex).getOrNull().orEmpty()
+        val blocks = pdfiumEngine.extractPageTextBlocks(file, pageIndex, sessionPassword).getOrNull().orEmpty()
         _textBlocks.value = blocks
     }
 
@@ -398,7 +436,12 @@ class ReaderViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        sessionPassword = null
         cacheManager.clearSecureTempFiles()
+        val file = loadedPdfFile ?: uiState.value.pdfFile
+        if (file?.hasPassword == true || file?.isSecure == true || file?.isEncrypted == true) {
+            cacheManager.evictBitmapsForFile(fileId)
+        }
         super.onCleared()
     }
 }

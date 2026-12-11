@@ -371,4 +371,57 @@
     <string name="update_install_now">এখনই ইনস্টল করুন</string>
     <string name="update_now">এখনই আপডেট করুন</string>
     <string name="update_open_browser">ব্রাউজারে রিলিজ পেজ খুলুন</string>
+
+    <!-- Step 3: Library, Import, Thumbnails, File Actions & Home -->
+    <string name="duplicate_pdf_title">এই পিডিএফটি ইতোমধ্যে আপনার লাইব্রেরিতে রয়েছে</string>
+    <string name="duplicate_pdf_message">একই ফাইলের আরেকটি কপি \"%1$s\" নামে সংরক্ষিত আছে। তবুও কি এটি ইম্পোর্ট করতে চান?</string>
+    <string name="duplicate_import_anyway">তবুও ইম্পোর্ট করুন</string>
+    <string name="pdf_password_title">পাসওয়ার্ড সুরক্ষিত পিডিএফ</string>
+    <string name="pdf_password_message">\"%1$s\" খুলতে পাসওয়ার্ড দিন।</string>
+    <string name="pdf_password_hint">পিডিএফ পাসওয়ার্ড</string>
+    <string name="pdf_password_incorrect">ভুল পাসওয়ার্ড। অনুগ্রহ করে আবার চেষ্টা করুন।</string>
+    <string name="pdf_password_unlock">পিডিএফ খুলুন</string>
+    <string name="library_sort_title">সাজান</string>
+    <string name="sort_name_asc">নাম (A–Z)</string>
+    <string name="sort_name_desc">নাম (Z–A)</string>
+    <string name="sort_date_desc">তারিখ (নতুন আগে)</string>
+    <string name="sort_date_asc">তারিখ (পুরোনো আগে)</string>
+    <string name="sort_size_desc">আকার (বড় আগে)</string>
+    <string name="sort_size_asc">আকার (ছোট আগে)</string>
+    <string name="library_search_hint">ফাইলের নাম বা ভেতরের লেখা দিয়ে খুঁজুন…</string>
+    <string name="library_selected_count">%1$dটি নির্বাচিত</string>
+    <string name="library_select_all">সব নির্বাচন করুন</string>
+    <string name="library_clear_selection">নির্বাচন বাতিল</string>
+    <string name="file_details_size">আকার</string>
+    <string name="file_details_pages">পৃষ্ঠা</string>
+    <string name="file_details_created">তৈরির তারিখ</string>
+    <string name="file_details_updated">হালনাগাদ</string>
+    <string name="file_details_sync">সিঙ্ক অবস্থা</string>
+    <string name="file_rename_title">পিডিএফ রিনেম করুন</string>
+    <string name="file_rename_hint">ডকুমেন্টের নাম</string>
+    <string name="file_rename_empty_error">নাম খালি রাখা যাবে না।</string>
+    <string name="file_rename_duplicate_error">এই নামে একটি পিডিএফ ইতোমধ্যেই রয়েছে।</string>
+    <string name="folder_delete_title">ফোল্ডার মুছবেন?</string>
+    <string name="folder_delete_message">\"%1$s\" মুছতে চান? এর ভেতরের পিডিএফগুলো ৩০ দিনের জন্য ট্র্যাশে চলে যাবে।</string>
+    <string name="sync_state_uploading">আপলোড হচ্ছে</string>
+    <string name="sync_state_drive_deleted">ড্রাইভ থেকে মুছে ফেলা হয়েছে</string>
+    <string name="home_sync_banner_syncing">গুগল ড্রাইভের সাথে সিঙ্ক হচ্ছে…</string>
+    <string name="home_sync_banner_done">সব ফাইল ড্রাইভের সাথে সিঙ্ক করা আছে</string>
+    <string name="home_sync_banner_failed">সিঙ্ক ব্যর্থ হয়েছে (%1$dটি)। আবার চেষ্টা করুন।</string>
+    <string name="home_sync_retry">আবার চেষ্টা করুন</string>
+    <string name="view_mode_grid">গ্রিড ভিউ</string>
+    <string name="view_mode_list">লিস্ট ভিউ</string>
+
+    <!-- Step 4: Secure Folder Move Out & Google Forgot PIN Verification -->
+    <string name="secure_folder_move_out">লাইব্রেরিতে সরান</string>
+    <string name="secure_folder_move_out_title">সুরক্ষিত ফোল্ডার থেকে সরাতে চান?</string>
+    <string name="secure_folder_move_out_message">\"%1$s\" ডিক্রিপ্ট হয়ে আপনার সাধারণ পিডিএফ লাইব্রেরিতে ফিরে যাবে।</string>
+    <string name="secure_folder_moved_out">\"%1$s\" লাইব্রেরিতে সরানো হয়েছে</string>
+    <string name="secure_folder_encrypted_added">এনক্রিপ্ট করে সুরক্ষিত ফোল্ডারে যোগ করা হয়েছে</string>
+    <string name="secure_folder_deleted">সুরক্ষিত ফোল্ডার থেকে মুছে ফেলা হয়েছে</string>
+    <string name="lock_forgot_pin_google_title">গুগল অ্যাকাউন্ট যাচাই করুন</string>
+    <string name="lock_forgot_pin_google_msg">বায়োমেট্রিক আনলক বন্ধ থাকায়, পিন এবং সুরক্ষিত ফোল্ডার রিসেট করার আগে আপনার ড্রাইভের মালিক গুগল অ্যাকাউন্ট (%1$s) দিয়ে সাইন ইন করুন।</string>
+    <string name="lock_forgot_pin_google_msg_any">বায়োমেট্রিক আনলক বন্ধ থাকায়, পিন এবং সুরক্ষিত ফোল্ডার রিসেট করার আগে আপনার ড্রাইভের গুগল অ্যাকাউন্ট দিয়ে সাইন ইন করুন।</string>
+    <string name="lock_forgot_pin_google_btn">গুগল দিয়ে সাইন ইন করুন</string>
+    <string name="lock_forgot_pin_google_wrong_account">অনুগ্রহ করে %1$s দিয়ে সাইন ইন করুন (যে গুগল অ্যাকাউন্টটি ড্রাইভের মালিক)।</string>
 </resources>

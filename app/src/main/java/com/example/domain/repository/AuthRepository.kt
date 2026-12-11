@@ -18,5 +18,6 @@ interface AuthRepository {
 
     suspend fun updateAccessToken(accessToken: String): AppResult<Unit>
     suspend fun getAccessToken(): AppResult<String>
+    suspend fun getDriveOwnerEmail(): String?
     suspend fun signOut(): AppResult<Unit>
 }

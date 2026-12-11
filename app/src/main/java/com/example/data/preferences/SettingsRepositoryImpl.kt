@@ -114,7 +114,7 @@ class SettingsRepositoryImpl @Inject constructor(
         private val KEY_THEME = stringPreferencesKey("theme_mode")
         private val KEY_LANG = stringPreferencesKey("app_language")
         private val KEY_CACHE_LIMIT = longPreferencesKey("cache_limit_bytes")
-        private val KEY_VIEW_MODE = stringPreferencesKey("view_mode")
+        private val KEY_VIEW_MODE = stringPreferencesKey("library_view_mode")
         private val KEY_SORT_ORDER = stringPreferencesKey("sort_order")
         private val KEY_WIFI_ONLY = booleanPreferencesKey("wifi_only_sync")
         private val KEY_AUTO_SYNC = booleanPreferencesKey("auto_sync_enabled")

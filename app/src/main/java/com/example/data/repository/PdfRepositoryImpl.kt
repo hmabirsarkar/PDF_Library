@@ -5,6 +5,8 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.work.WorkManager
+import com.example.R
 import com.example.data.local.dao.AnnotationDao
 import com.example.data.local.dao.PdfFileDao
 import com.example.data.local.dao.SyncQueueDao
@@ -12,6 +14,7 @@ import com.example.data.local.entity.SyncQueueEntity
 import com.example.data.local.toDomain
 import com.example.data.local.toEntity
 import com.example.data.remote.DriveClient
+import com.example.data.worker.ThumbnailGeneratorWorker
 import com.example.domain.model.AppFailure
 import com.example.domain.model.AppResult
 import com.example.domain.model.DriveQuotaResult
@@ -36,7 +39,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.security.MessageDigest
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -57,7 +62,8 @@ class PdfRepositoryImpl @Inject constructor(
     private val driveClient: DriveClient,
     private val authRepository: AuthRepository,
     private val settingsRepository: SettingsRepository,
-    private val evictCacheUseCase: EvictCacheUseCase
+    private val evictCacheUseCase: EvictCacheUseCase,
+    private val workManager: WorkManager
 ) : PdfRepository {
 
     override fun observeActivePdfs(folderId: String?): Flow<List<PdfFile>> =
@@ -90,7 +96,8 @@ class PdfRepositoryImpl @Inject constructor(
     override suspend fun importPdfFromUri(
         uriString: String,
         folderId: String?,
-        encryptInSecureFolder: Boolean
+        encryptInSecureFolder: Boolean,
+        allowDuplicate: Boolean
     ): AppResult<PdfFile> = withContext(Dispatchers.IO) {
         runCatching {
             val uri = Uri.parse(uriString)
@@ -106,9 +113,27 @@ class PdfRepositoryImpl @Inject constructor(
                 AppFailure.Storage("Unable to read selected PDF from device storage")
             )
 
+            val contentHash = computeSha256(tempImport)
+            if (!encryptInSecureFolder && !allowDuplicate && contentHash != null) {
+                val existing = pdfFileDao.findActiveByContentHash(contentHash)
+                if (existing != null) {
+                    runCatching { tempImport.delete() }
+                    return@withContext AppResult.Error(
+                        AppFailure.DuplicateFile(
+                            existingTitle = existing.title,
+                            existingFileId = existing.id,
+                            message = context.getString(R.string.duplicate_pdf_message, existing.title)
+                        )
+                    )
+                }
+            }
+
             val sizeBytes = tempImport.length()
-            val pageCount = pdfiumEngine.getPageCount(tempImport).getOrNull() ?: 1
-            val extractedText = if (!encryptInSecureFolder) {
+            val pageCountRes = pdfiumEngine.getPageCount(tempImport)
+            val hasPassword = pageCountRes is AppResult.Error &&
+                pageCountRes.failure is AppFailure.PasswordRequired
+            val pageCount = pageCountRes.getOrNull() ?: 1
+            val extractedText = if (!encryptInSecureFolder && !hasPassword) {
                 pdfiumEngine.extractSearchableText(tempImport).getOrNull()
             } else {
                 null
@@ -136,6 +161,7 @@ class PdfRepositoryImpl @Inject constructor(
                 driveId = null,
                 localPath = finalPath,
                 cachePath = null,
+                thumbnailPath = null,
                 sizeBytes = sizeBytes,
                 pageCount = pageCount,
                 folderId = folderId,
@@ -143,9 +169,11 @@ class PdfRepositoryImpl @Inject constructor(
                 isOffline = true,
                 isSecure = encryptInSecureFolder,
                 isEncrypted = encryptInSecureFolder,
+                hasPassword = hasPassword,
                 syncState = if (encryptInSecureFolder) SyncState.SYNCED else SyncState.PENDING,
                 lastOpenedAt = now,
                 lastReadPage = 0,
+                contentHash = contentHash,
                 extractedText = extractedText,
                 createdAt = now,
                 updatedAt = now,
@@ -155,12 +183,106 @@ class PdfRepositoryImpl @Inject constructor(
 
             if (!encryptInSecureFolder) {
                 enqueueUploadIfSignedIn(pdfFile.id)
+                if (!hasPassword) {
+                    ThumbnailGeneratorWorker.enqueue(workManager, pdfFile.id)
+                }
             }
             AppResult.Success(pdfFile)
         }.getOrElse {
             AppResult.Error(AppFailure.Storage("Failed importing PDF", it))
         }
     }
+
+    override suspend fun renamePdf(fileId: String, newTitle: String): AppResult<Unit> =
+        withContext(Dispatchers.IO) {
+            val trimmed = newTitle.trim()
+            if (trimmed.isEmpty()) {
+                return@withContext AppResult.Error(
+                    AppFailure.Storage(context.getString(R.string.file_rename_empty_error))
+                )
+            }
+            val entity = pdfFileDao.getById(fileId)
+                ?: return@withContext AppResult.Error(AppFailure.NotFound("PDF not found"))
+
+            val finalTitle = if (trimmed.endsWith(".pdf", ignoreCase = true)) {
+                trimmed
+            } else {
+                "$trimmed.pdf"
+            }
+
+            val duplicate = pdfFileDao.findActiveByTitleInFolder(finalTitle, entity.folderId)
+            if (duplicate != null && duplicate.id != fileId) {
+                return@withContext AppResult.Error(
+                    AppFailure.Storage(context.getString(R.string.file_rename_duplicate_error))
+                )
+            }
+
+            val now = System.currentTimeMillis()
+            val oldThumb = entity.thumbnailPath?.let { File(it) }
+            val newThumbFile = cacheManager.allocateThumbnailFile(entity.id, now)
+            var updatedThumbPath = entity.thumbnailPath
+            if (oldThumb != null && oldThumb.exists() && oldThumb.length() > 0L) {
+                runCatching {
+                    oldThumb.copyTo(newThumbFile, overwrite = true)
+                    oldThumb.delete()
+                    updatedThumbPath = newThumbFile.absolutePath
+                }
+            }
+
+            pdfFileDao.update(
+                entity.copy(
+                    title = finalTitle,
+                    thumbnailPath = updatedThumbPath,
+                    updatedAt = now
+                )
+            )
+            if (!entity.isSecure && !entity.isEncrypted && !entity.hasPassword) {
+                ThumbnailGeneratorWorker.enqueue(workManager, entity.id)
+            }
+            AppResult.Success(Unit)
+        }
+
+    override suspend fun generateThumbnail(fileId: String): AppResult<String> =
+        withContext(Dispatchers.IO) {
+            val entity = pdfFileDao.getById(fileId)
+                ?: return@withContext AppResult.Error(AppFailure.NotFound("PDF not found"))
+            if (entity.isSecure || entity.isEncrypted || entity.hasPassword) {
+                return@withContext AppResult.Error(
+                    AppFailure.PdfProcessing("Thumbnails are not generated for locked PDFs")
+                )
+            }
+
+            val readableFile = listOfNotNull(entity.localPath, entity.cachePath)
+                .map { File(it) }
+                .firstOrNull { it.exists() && it.length() > 0L }
+                ?: return@withContext AppResult.Error(
+                    AppFailure.OfflineUnavailable("No local PDF copy for thumbnail")
+                )
+
+            val destFile = cacheManager.allocateThumbnailFile(entity.id, entity.updatedAt)
+            when (
+                val res = pdfiumEngine.renderAndSavePage1Thumbnail(
+                    fileId = entity.id,
+                    file = readableFile,
+                    updatedAt = entity.updatedAt,
+                    destFile = destFile,
+                    targetWidthPx = 300
+                )
+            ) {
+                is AppResult.Success -> {
+                    if (entity.thumbnailPath != destFile.absolutePath) {
+                        pdfFileDao.update(entity.copy(thumbnailPath = destFile.absolutePath))
+                    }
+                    AppResult.Success(destFile.absolutePath)
+                }
+                is AppResult.Error -> {
+                    if (res.failure is AppFailure.PasswordRequired && !entity.hasPassword) {
+                        pdfFileDao.update(entity.copy(hasPassword = true))
+                    }
+                    res
+                }
+            }
+        }
 
     private suspend fun enqueueUploadIfSignedIn(fileId: String) {
         val existing = syncQueueDao.findByFileAndOperation(fileId, SyncOperation.UPLOAD.name)
@@ -251,11 +373,7 @@ class PdfRepositoryImpl @Inject constructor(
         entity.localPath?.let { runCatching { File(it).delete() } }
         entity.cachePath?.let { runCatching { File(it).delete() } }
         entity.thumbnailPath?.let { runCatching { File(it).delete() } }
-        runCatching {
-            val thumbFile = cacheManager.allocateThumbnailFile(fileId)
-            if (thumbFile.exists()) thumbFile.delete()
-        }
-        cacheManager.evictBitmapsForFile(fileId)
+        cacheManager.deleteThumbnailsForFile(fileId)
 
         if (!entity.driveId.isNullOrBlank()) {
             val deleteRes = driveClient.deleteFilePermanently(entity.driveId)
@@ -657,6 +775,67 @@ class PdfRepositoryImpl @Inject constructor(
         )
     }
 
+    override suspend fun moveOutOfSecureFolder(
+        fileId: String,
+        targetFolderId: String?
+    ): AppResult<PdfFile> = withContext(Dispatchers.IO) {
+        runCatching {
+            val entity = pdfFileDao.getById(fileId)
+                ?: return@withContext AppResult.Error(AppFailure.NotFound("PDF not found"))
+
+            val sourcePath = entity.localPath ?: entity.cachePath
+                ?: return@withContext AppResult.Error(AppFailure.NotFound("Secure PDF file missing"))
+            val sourceFile = File(sourcePath)
+            if (!sourceFile.exists()) {
+                return@withContext AppResult.Error(AppFailure.NotFound("Secure PDF missing on disk"))
+            }
+
+            val destFile = cacheManager.allocateImportedFile(entity.id)
+            if (entity.isEncrypted) {
+                encryptionHelper.decryptFileToTemp(sourceFile, destFile)
+            } else {
+                sourceFile.copyTo(destFile, overwrite = true)
+            }
+            if (sourceFile.absolutePath != destFile.absolutePath) {
+                runCatching { sourceFile.delete() }
+            }
+            cacheManager.clearSecureTempFiles()
+            cacheManager.evictBitmapsForFile(entity.id)
+
+            val pageCountRes = pdfiumEngine.getPageCount(destFile)
+            val hasPassword = pageCountRes is AppResult.Error &&
+                pageCountRes.failure is AppFailure.PasswordRequired
+            val pageCount = pageCountRes.getOrNull() ?: entity.pageCount
+            val extractedText = entity.extractedText ?: if (!hasPassword) {
+                pdfiumEngine.extractSearchableText(destFile).getOrNull()
+            } else {
+                null
+            }
+            val now = System.currentTimeMillis()
+            val updated = entity.toDomain().copy(
+                localPath = destFile.absolutePath,
+                cachePath = null,
+                folderId = targetFolderId,
+                isOffline = true,
+                isSecure = false,
+                isEncrypted = false,
+                hasPassword = hasPassword,
+                pageCount = pageCount,
+                extractedText = extractedText,
+                syncState = SyncState.PENDING,
+                updatedAt = now
+            )
+            pdfFileDao.update(updated.toEntity())
+            enqueueUploadIfSignedIn(updated.id)
+            if (!hasPassword) {
+                ThumbnailGeneratorWorker.enqueue(workManager, updated.id)
+            }
+            AppResult.Success(updated)
+        }.getOrElse { error ->
+            AppResult.Error(AppFailure.Encryption("Failed to move PDF out of Secure Folder", error))
+        }
+    }
+
     override suspend fun clearSecureFolder(): AppResult<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val allRows = pdfFileDao.getAllActiveSnapshot() + pdfFileDao.getTrashSnapshot()
@@ -675,6 +854,19 @@ class PdfRepositoryImpl @Inject constructor(
             onFailure = { AppResult.Error(AppFailure.Storage("Failed to clear Secure Folder", it)) }
         )
     }
+
+    private fun computeSha256(file: File): String? = runCatching {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(8192)
+        FileInputStream(file).use { fis ->
+            var read = fis.read(buffer)
+            while (read > 0) {
+                digest.update(buffer, 0, read)
+                read = fis.read(buffer)
+            }
+        }
+        digest.digest().joinToString("") { "%02x".format(it) }
+    }.getOrNull()
 
     private fun resolveDisplayName(uri: Uri): String? {
         val cursor = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)

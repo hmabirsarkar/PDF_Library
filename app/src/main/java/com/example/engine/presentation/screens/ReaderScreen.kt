@@ -43,7 +43,11 @@ import androidx.compose.material.icons.filled.SaveAs
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.BottomAppBar
@@ -125,11 +129,13 @@ fun ReaderScreen(
     onToggleBookmark: () -> Unit,
     onSaveNewCopy: () -> Unit,
     onSharePdf: () -> Unit,
+    onSubmitPassword: (String) -> Unit,
     showTranslationSheet: Boolean,
     onDismissTranslationSheet: () -> Unit
 ) {
-    // Block screenshots & screen capture on Reader
-    SecureScreenEffect(enabled = true)
+    // Block screenshots & screen capture on Reader for secure files
+    val isSecureReader = uiState.pdfFile?.let { it.isSecure || it.isEncrypted } ?: true
+    SecureScreenEffect(enabled = isSecureReader)
 
     var showMoreMenu by remember { mutableStateOf(false) }
     var editingNote by remember { mutableStateOf<Pair<PdfAnnotation?, NormalizedRect?>?>(null) }
@@ -552,6 +558,82 @@ fun ReaderScreen(
             onDismiss = onDismissTranslationSheet
         )
     }
+
+    if (uiState.requiresPasswordPrompt) {
+        PdfPasswordDialog(
+            fileTitle = uiState.pdfFile?.title.orEmpty(),
+            errorMessage = uiState.passwordError,
+            onConfirm = onSubmitPassword,
+            onCancel = onBack
+        )
+    }
+}
+
+@Composable
+private fun PdfPasswordDialog(
+    fileTitle: String,
+    errorMessage: String?,
+    onConfirm: (String) -> Unit,
+    onCancel: () -> Unit
+) {
+    var password by remember { mutableStateOf("") }
+    var visible by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(R.string.pdf_password_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.pdf_password_message, fileTitle),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text(stringResource(R.string.pdf_password_hint)) },
+                    singleLine = true,
+                    isError = !errorMessage.isNullOrBlank(),
+                    visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { visible = !visible }) {
+                            Icon(
+                                imageVector = if (visible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                contentDescription = null
+                            )
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("reader_password_input")
+                )
+                if (!errorMessage.isNullOrBlank()) {
+                    Text(
+                        text = errorMessage,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(password) },
+                enabled = password.isNotEmpty(),
+                modifier = Modifier.testTag("reader_password_unlock_btn")
+            ) {
+                Text(stringResource(R.string.pdf_password_unlock))
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onCancel,
+                modifier = Modifier.testTag("reader_password_cancel_btn")
+            ) {
+                Text(stringResource(R.string.common_cancel))
+            }
+        }
+    )
 }
 
 @Composable

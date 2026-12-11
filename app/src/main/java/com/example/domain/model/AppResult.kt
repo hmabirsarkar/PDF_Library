@@ -53,6 +53,15 @@ sealed class AppFailure(open val message: String, open val cause: Throwable? = n
     data class Translation(override val message: String, override val cause: Throwable? = null) :
         AppFailure(message, cause)
 
+    data class DuplicateFile(
+        val existingTitle: String,
+        val existingFileId: String,
+        override val message: String
+    ) : AppFailure(message)
+
+    data class PasswordRequired(override val message: String, override val cause: Throwable? = null) :
+        AppFailure(message, cause)
+
     data class Unknown(override val message: String, override val cause: Throwable? = null) :
         AppFailure(message, cause)
 }

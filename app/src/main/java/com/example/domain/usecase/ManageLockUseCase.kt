@@ -155,7 +155,21 @@ class ManageLockUseCase @Inject constructor(
         }
     }
 
-    suspend fun resetVaultAndClearPin(confirmationWord: String): AppResult<Unit> {
+    fun validateGoogleOwnerForReset(expectedOwnerEmail: String?, signedInEmail: String): Boolean {
+        val cleanSignedIn = signedInEmail.trim()
+        if (cleanSignedIn.isEmpty()) return false
+        val expected = expectedOwnerEmail?.trim()
+        if (expected.isNullOrEmpty()) return true
+        return cleanSignedIn.equals(expected, ignoreCase = true)
+    }
+
+    suspend fun resetVaultAndClearPin(
+        confirmationWord: String,
+        googleOwnerVerified: Boolean = true
+    ): AppResult<Unit> {
+        if (!googleOwnerVerified) {
+            return AppResult.Error(AppFailure.Auth("Google account verification required"))
+        }
         if (confirmationWord.trim() != RESET_CONFIRMATION_WORD) {
             return AppResult.Error(AppFailure.Encryption("Confirmation word must be RESET"))
         }

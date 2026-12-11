@@ -70,4 +70,33 @@ interface PdfFileDao {
 
     @Query("UPDATE pdf_files SET folder_id = NULL WHERE folder_id = :folderId")
     suspend fun clearFolderAssignment(folderId: String)
+
+    @Query(
+        """
+        SELECT * FROM pdf_files
+        WHERE deleted_at IS NULL AND is_secure = 0 AND is_encrypted = 0 AND content_hash = :contentHash
+        LIMIT 1
+        """
+    )
+    suspend fun findActiveByContentHash(contentHash: String): PdfFileEntity?
+
+    @Query(
+        """
+        SELECT * FROM pdf_files
+        WHERE deleted_at IS NULL AND is_secure = 0 AND is_encrypted = 0
+          AND ((:folderId IS NULL AND folder_id IS NULL) OR folder_id = :folderId)
+          AND LOWER(title) = LOWER(:title)
+        LIMIT 1
+        """
+    )
+    suspend fun findActiveByTitleInFolder(title: String, folderId: String?): PdfFileEntity?
+
+    @Query(
+        """
+        UPDATE pdf_files
+        SET deleted_at = :deletedAt, updated_at = :deletedAt, folder_id = NULL
+        WHERE folder_id = :folderId AND deleted_at IS NULL
+        """
+    )
+    suspend fun moveFolderFilesToTrash(folderId: String, deletedAt: Long)
 }

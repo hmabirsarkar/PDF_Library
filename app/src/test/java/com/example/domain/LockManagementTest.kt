@@ -155,6 +155,21 @@ class LockManagementTest {
         assertFalse(settingsRepo.current.appLockEnabled)
     }
 
+    @Test
+    fun `validateGoogleOwnerForReset enforces Drive owner account email matching`() = runBlocking {
+        val useCase = ManageLockUseCase(FakeSecurityRepository(), FakeSettingsRepository(), FakePdfRepository())
+
+        assertTrue(useCase.validateGoogleOwnerForReset("Owner@Gmail.com", "owner@gmail.com"))
+        assertFalse(useCase.validateGoogleOwnerForReset("owner@gmail.com", "intruder@gmail.com"))
+        assertFalse(useCase.validateGoogleOwnerForReset("owner@gmail.com", "   "))
+        assertTrue(useCase.validateGoogleOwnerForReset(null, "firstuser@gmail.com"))
+
+        val pdfRepo = FakePdfRepository()
+        val unverifiedReset = useCase.resetVaultAndClearPin("RESET", googleOwnerVerified = false)
+        assertTrue(unverifiedReset is AppResult.Error)
+        assertFalse(pdfRepo.secureCleared)
+    }
+
     private class FakeSecurityRepository : SecurityRepository {
         private val hasher = PinHasher()
         private var salt: String? = null
@@ -241,11 +256,18 @@ class LockManagementTest {
         override fun searchPdfs(query: String): Flow<List<PdfFile>> = flowOf(emptyList())
         override fun observePdf(fileId: String): Flow<PdfFile?> = flowOf(null)
         override suspend fun getPdf(fileId: String): PdfFile? = null
-        override suspend fun importPdfFromUri(uriString: String, folderId: String?, encryptInSecureFolder: Boolean): AppResult<PdfFile> =
+        override suspend fun importPdfFromUri(
+            uriString: String,
+            folderId: String?,
+            encryptInSecureFolder: Boolean,
+            allowDuplicate: Boolean
+        ): AppResult<PdfFile> =
             AppResult.Error(AppFailure.Storage("Not implemented"))
         override suspend fun toggleFavorite(fileId: String): AppResult<Unit> = AppResult.Success(Unit)
         override suspend fun setKeepOffline(fileId: String, keepOffline: Boolean): AppResult<Unit> = AppResult.Success(Unit)
         override suspend fun moveToFolder(fileId: String, folderId: String?): AppResult<Unit> = AppResult.Success(Unit)
+        override suspend fun renamePdf(fileId: String, newTitle: String): AppResult<Unit> = AppResult.Success(Unit)
+        override suspend fun generateThumbnail(fileId: String): AppResult<String> = AppResult.Error(AppFailure.Storage("Not implemented"))
         override suspend fun moveToTrash(fileId: String): AppResult<Unit> = AppResult.Success(Unit)
         override suspend fun restoreFromTrash(fileId: String): AppResult<Unit> = AppResult.Success(Unit)
         override suspend fun permanentlyDelete(fileId: String): AppResult<Unit> = AppResult.Success(Unit)
@@ -262,6 +284,8 @@ class LockManagementTest {
         override suspend fun getStorageBreakdown(): StorageBreakdownResult =
             StorageBreakdownResult.Success(0L, 0L, 0L, 0L, 0L, "0 KB", "0 KB", "0 KB", "0 KB", "0 KB")
         override suspend fun getDriveQuota(): DriveQuotaResult = DriveQuotaResult.NotConnected
+        override suspend fun moveOutOfSecureFolder(fileId: String, targetFolderId: String?): AppResult<PdfFile> =
+            AppResult.Error(AppFailure.Storage("Not implemented"))
         override suspend fun clearSecureFolder(): AppResult<Unit> {
             secureCleared = true
             return AppResult.Success(Unit)

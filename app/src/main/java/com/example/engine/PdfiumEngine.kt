@@ -29,20 +29,48 @@ class PdfiumEngine @Inject constructor(
     private val pdfiumCore: PdfiumCore by lazy { PdfiumCore(context) }
     private val renderMutex = Mutex()
 
-    suspend fun getPageCount(file: File): AppResult<Int> = withContext(Dispatchers.IO) {
+    private fun isPasswordException(t: Throwable): Boolean {
+        var cur: Throwable? = t
+        while (cur != null) {
+            val name = cur.javaClass.simpleName
+            val msg = cur.message.orEmpty()
+            if (name.contains("Password", ignoreCase = true) ||
+                msg.contains("password", ignoreCase = true)
+            ) {
+                return true
+            }
+            cur = cur.cause
+        }
+        return false
+    }
+
+    private fun openPdfDocument(pfd: ParcelFileDescriptor, password: String?) =
+        if (password != null) {
+            pdfiumCore.newDocument(pfd, password)
+        } else {
+            pdfiumCore.newDocument(pfd)
+        }
+
+    suspend fun getPageCount(file: File, password: String? = null): AppResult<Int> = withContext(Dispatchers.IO) {
         if (!file.exists()) {
             return@withContext AppResult.Error(AppFailure.NotFound("PDF file missing: ${file.name}"))
         }
         renderMutex.withLock {
             runCatching {
                 ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-                    pdfiumCore.newDocument(pfd).use { doc ->
+                    openPdfDocument(pfd, password).use { doc ->
                         doc.getPageCount()
                     }
                 }
             }.fold(
                 onSuccess = { AppResult.Success(it) },
-                onFailure = { AppResult.Error(AppFailure.PdfProcessing("Failed to inspect PDF pages", it)) }
+                onFailure = { err ->
+                    if (isPasswordException(err)) {
+                        AppResult.Error(AppFailure.PasswordRequired("Password required to open PDF", err))
+                    } else {
+                        AppResult.Error(AppFailure.PdfProcessing("Failed to inspect PDF pages", err))
+                    }
+                }
             )
         }
     }
@@ -51,7 +79,8 @@ class PdfiumEngine @Inject constructor(
         fileId: String,
         file: File,
         pageIndex: Int,
-        targetWidthPx: Int
+        targetWidthPx: Int,
+        password: String? = null
     ): AppResult<Bitmap> = withContext(Dispatchers.IO) {
         val safeWidth = targetWidthPx.coerceIn(180, 2200)
         val cacheKey = "${fileId}_p${pageIndex}_w${safeWidth}"
@@ -68,7 +97,7 @@ class PdfiumEngine @Inject constructor(
             }
             runCatching {
                 ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-                    pdfiumCore.newDocument(pfd).use { doc ->
+                    openPdfDocument(pfd, password).use { doc ->
                         val count = doc.getPageCount()
                         require(pageIndex in 0 until count) { "Page $pageIndex out of bounds ($count)" }
                         doc.openPage(pageIndex).use { page ->
@@ -86,7 +115,13 @@ class PdfiumEngine @Inject constructor(
                 }
             }.fold(
                 onSuccess = { AppResult.Success(it) },
-                onFailure = { AppResult.Error(AppFailure.PdfProcessing("Failed to render page ${pageIndex + 1}", it)) }
+                onFailure = { err ->
+                    if (isPasswordException(err)) {
+                        AppResult.Error(AppFailure.PasswordRequired("Password required to render page", err))
+                    } else {
+                        AppResult.Error(AppFailure.PdfProcessing("Failed to render page ${pageIndex + 1}", err))
+                    }
+                }
             )
         }
     }
@@ -94,10 +129,78 @@ class PdfiumEngine @Inject constructor(
     suspend fun renderThumbnail(
         fileId: String,
         file: File,
-        pageIndex: Int
-    ): AppResult<Bitmap> = renderPage(fileId, file, pageIndex, targetWidthPx = 220)
+        pageIndex: Int,
+        password: String? = null
+    ): AppResult<Bitmap> = renderPage(fileId, file, pageIndex, targetWidthPx = 300, password = password)
 
-    suspend fun extractSearchableText(file: File, maxChars: Int = 25_000): AppResult<String> =
+    suspend fun renderAndSavePage1Thumbnail(
+        fileId: String,
+        file: File,
+        updatedAt: Long,
+        destFile: File,
+        targetWidthPx: Int = 300
+    ): AppResult<Bitmap> = withContext(Dispatchers.IO) {
+        cacheManager.getThumbnailBitmap(fileId, updatedAt)?.let { cached ->
+            if (!cached.isRecycled) return@withContext AppResult.Success(cached)
+        }
+        if (!file.exists()) {
+            return@withContext AppResult.Error(AppFailure.NotFound("PDF file missing on disk"))
+        }
+        if (destFile.exists() && destFile.length() > 0L) {
+            val decoded = android.graphics.BitmapFactory.decodeFile(destFile.absolutePath)
+            if (decoded != null) {
+                cacheManager.putThumbnailBitmap(fileId, updatedAt, decoded)
+                return@withContext AppResult.Success(decoded)
+            }
+        }
+
+        val safeWidth = targetWidthPx.coerceIn(180, 600)
+        renderMutex.withLock {
+            cacheManager.getThumbnailBitmap(fileId, updatedAt)?.let { cached ->
+                if (!cached.isRecycled) return@withContext AppResult.Success(cached)
+            }
+            runCatching {
+                ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+                    pdfiumCore.newDocument(pfd).use { doc ->
+                        val count = doc.getPageCount()
+                        require(count > 0) { "PDF has zero pages" }
+                        doc.openPage(0).use { page ->
+                            val ptW = page.getPageWidthPoint().coerceAtLeast(1)
+                            val ptH = page.getPageHeightPoint().coerceAtLeast(1)
+                            val aspect = ptH.toFloat() / ptW.toFloat()
+                            val targetHeight = (safeWidth * aspect).toInt().coerceAtLeast(1)
+                            val bitmap = Bitmap.createBitmap(safeWidth, targetHeight, Bitmap.Config.ARGB_8888)
+                            bitmap.eraseColor(Color.WHITE)
+                            page.renderPageBitmap(bitmap, 0, 0, safeWidth, targetHeight, renderAnnot = true)
+
+                            cacheManager.deleteThumbnailsForFile(fileId)
+                            destFile.parentFile?.mkdirs()
+                            java.io.FileOutputStream(destFile).use { out ->
+                                bitmap.compress(Bitmap.CompressFormat.JPEG, 85, out)
+                            }
+                            cacheManager.putThumbnailBitmap(fileId, updatedAt, bitmap)
+                            bitmap
+                        }
+                    }
+                }
+            }.fold(
+                onSuccess = { AppResult.Success(it) },
+                onFailure = { err ->
+                    if (isPasswordException(err)) {
+                        AppResult.Error(AppFailure.PasswordRequired("Password protected PDF", err))
+                    } else {
+                        AppResult.Error(AppFailure.PdfProcessing("Failed to generate thumbnail", err))
+                    }
+                }
+            )
+        }
+    }
+
+    suspend fun extractSearchableText(
+        file: File,
+        maxChars: Int = 25_000,
+        password: String? = null
+    ): AppResult<String> =
         withContext(Dispatchers.IO) {
             if (!file.exists()) {
                 return@withContext AppResult.Error(AppFailure.NotFound("PDF missing for text indexing"))
@@ -106,7 +209,7 @@ class PdfiumEngine @Inject constructor(
                 runCatching {
                     val builder = StringBuilder()
                     ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-                        pdfiumCore.newDocument(pfd).use { doc ->
+                        openPdfDocument(pfd, password).use { doc ->
                             val count = doc.getPageCount().coerceAtMost(40)
                             for (pageIndex in 0 until count) {
                                 if (builder.length >= maxChars) break
@@ -134,7 +237,8 @@ class PdfiumEngine @Inject constructor(
 
     suspend fun extractPageTextBlocks(
         file: File,
-        pageIndex: Int
+        pageIndex: Int,
+        password: String? = null
     ): AppResult<List<ExtractedTextBlock>> = withContext(Dispatchers.IO) {
         if (!file.exists()) {
             return@withContext AppResult.Error(AppFailure.NotFound("PDF missing for text selection"))
@@ -142,7 +246,7 @@ class PdfiumEngine @Inject constructor(
         renderMutex.withLock {
             runCatching {
                 ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-                    pdfiumCore.newDocument(pfd).use { doc ->
+                    openPdfDocument(pfd, password).use { doc ->
                         val count = doc.getPageCount()
                         if (pageIndex !in 0 until count) return@use emptyList()
                         doc.openPage(pageIndex).use { page ->

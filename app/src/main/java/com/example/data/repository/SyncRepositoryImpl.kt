@@ -186,11 +186,7 @@ class SyncRepositoryImpl @Inject constructor(
                 local.localPath?.let { runCatching { File(it).delete() } }
                 local.cachePath?.let { runCatching { File(it).delete() } }
                 local.thumbnailPath?.let { runCatching { File(it).delete() } }
-                runCatching {
-                    val thumbFile = cacheManager.allocateThumbnailFile(local.id)
-                    if (thumbFile.exists()) thumbFile.delete()
-                }
-                cacheManager.evictBitmapsForFile(local.id)
+                cacheManager.deleteThumbnailsForFile(local.id)
                 pdfFileDao.deleteById(local.id)
             }
         }
@@ -226,21 +222,29 @@ class SyncRepositoryImpl @Inject constructor(
             }
         }
 
-        // 3. Auto-cache 10 most recent + favorites when online
+        // 3. Auto-cache 10 most recent + favorites when online within cacheLimitBytes
         val refreshed = pdfFileDao.getAllActiveSnapshot()
         val autoCacheTargets = (
             refreshed.filter { it.isFavorite } +
                 refreshed.sortedByDescending { it.lastOpenedAt ?: 0L }.take(10)
             ).distinctBy { it.id }
 
+        val cacheLimitBytes = settingsRepository.observeSettings().first().cacheLimitBytes
+        var currentCacheBytes = refreshed
+            .filter { !it.cachePath.isNullOrBlank() && it.deletedAt == null }
+            .sumOf { it.sizeBytes }
+
         for (target in autoCacheTargets) {
             val driveId = target.driveId ?: continue
             val hasFile = target.localPath?.let { File(it).exists() } == true ||
                 target.cachePath?.let { File(it).exists() } == true
-            if (!hasFile && target.deletedAt == null && !target.isEncrypted) {
-                val dest = cacheManager.allocateCacheFile(target.id)
-                if (driveClient.downloadPdf(driveId, dest) is AppResult.Success) {
-                    pdfFileDao.update(target.copy(cachePath = dest.absolutePath))
+            if (!hasFile && target.deletedAt == null && !target.isEncrypted && !target.isSecure) {
+                if (currentCacheBytes + target.sizeBytes <= cacheLimitBytes) {
+                    val dest = cacheManager.allocateCacheFile(target.id)
+                    if (driveClient.downloadPdf(driveId, dest) is AppResult.Success) {
+                        pdfFileDao.update(target.copy(cachePath = dest.absolutePath))
+                        currentCacheBytes += target.sizeBytes
+                    }
                 }
             }
         }

@@ -94,20 +94,42 @@ object BiometricHelper {
 }
 
 /**
- * Applies FLAG_SECURE while the host Composable is active, blocking screenshots and screen recording
- * on sensitive screens (Reader, Secure Folder, and App Lock).
+ * Applies FLAG_SECURE while at least one active Composable requests it, preventing
+ * overlapping screens (e.g. LockGateScreen dismissing over SecureFolderScreen or ReaderScreen)
+ * from prematurely clearing FLAG_SECURE.
  */
+private object SecureFlagRegistry {
+    private val counts = java.util.WeakHashMap<android.view.Window, Int>()
+
+    fun acquire(window: android.view.Window) {
+        val current = counts[window] ?: 0
+        counts[window] = current + 1
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
+    fun release(window: android.view.Window) {
+        val current = counts[window] ?: 0
+        val next = (current - 1).coerceAtLeast(0)
+        if (next == 0) {
+            counts.remove(window)
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            counts[window] = next
+        }
+    }
+}
+
 @Composable
 fun SecureScreenEffect(enabled: Boolean = true) {
     val view = LocalView.current
     DisposableEffect(view, enabled) {
         val window = (view.context as? Activity)?.window
         if (enabled && window != null) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            SecureFlagRegistry.acquire(window)
         }
         onDispose {
             if (enabled && window != null) {
-                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                SecureFlagRegistry.release(window)
             }
         }
     }

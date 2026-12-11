@@ -16,9 +16,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.EnhancedEncryption
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -26,13 +29,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.domain.model.PdfFile
 import com.example.presentation.components.AppHeader
 import com.example.presentation.components.EmptyState
 import com.example.presentation.components.SectionCard
@@ -42,6 +53,7 @@ import com.example.presentation.viewmodel.SecureFolderUiState
 
 /**
  * Secure Folder screen protecting AES-256-GCM encrypted PDFs with FLAG_SECURE.
+ * Supports viewing (temp decryption), moving out (decrypt & return to library), and deleting.
  */
 @Composable
 fun SecureFolderScreen(
@@ -49,9 +61,12 @@ fun SecureFolderScreen(
     onBack: () -> Unit,
     onImportEncrypted: () -> Unit,
     onOpenEncryptedPdf: (String) -> Unit,
+    onMoveOutOfSecureFolder: (String) -> Unit,
     onDeleteEncryptedPdf: (String) -> Unit
 ) {
     SecureScreenEffect(enabled = true)
+
+    var fileToMoveOut by remember { mutableStateOf<PdfFile?>(null) }
 
     Scaffold(
         topBar = {
@@ -168,7 +183,12 @@ fun SecureFolderScreen(
                                         .weight(1f)
                                         .padding(horizontal = 12.dp)
                                 ) {
-                                    Text(text = file.title, style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        text = file.title,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                     Text(
                                         text = formatFileSize(file.sizeBytes),
                                         style = MaterialTheme.typography.bodySmall,
@@ -176,8 +196,22 @@ fun SecureFolderScreen(
                                     )
                                 }
                                 IconButton(
+                                    onClick = { fileToMoveOut = file },
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("secure_folder_move_out_${file.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.DriveFileMove,
+                                        contentDescription = stringResource(R.string.secure_folder_move_out),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                IconButton(
                                     onClick = { onDeleteEncryptedPdf(file.id) },
-                                    modifier = Modifier.size(48.dp)
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("secure_folder_delete_${file.id}")
                                 ) {
                                     Icon(
                                         imageVector = Icons.Filled.DeleteOutline,
@@ -190,5 +224,38 @@ fun SecureFolderScreen(
                 }
             }
         }
+    }
+
+    fileToMoveOut?.let { target ->
+        AlertDialog(
+            onDismissRequest = { fileToMoveOut = null },
+            title = {
+                Text(
+                    text = stringResource(R.string.secure_folder_move_out_title),
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.secure_folder_move_out_message, target.title)
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        fileToMoveOut = null
+                        onMoveOutOfSecureFolder(target.id)
+                    },
+                    modifier = Modifier.testTag("secure_folder_move_out_confirm_btn")
+                ) {
+                    Text(stringResource(R.string.secure_folder_move_out))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { fileToMoveOut = null }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
+        )
     }
 }

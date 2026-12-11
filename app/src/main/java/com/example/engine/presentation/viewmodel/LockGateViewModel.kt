@@ -1,12 +1,18 @@
 package com.example.presentation.viewmodel
 
+import android.app.Activity
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.R
 import com.example.domain.model.AppResult
+import com.example.domain.repository.AuthRepository
 import com.example.domain.repository.SecurityRepository
 import com.example.domain.repository.SettingsRepository
 import com.example.domain.usecase.ManageLockUseCase
+import com.example.presentation.auth.GoogleDriveAuthHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,6 +20,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -41,7 +48,11 @@ data class LockGateUiState(
     val hasPinConfigured: Boolean = false,
     val errorType: LockErrorType = LockErrorType.NONE,
     val customErrorText: String? = null,
-    val remainingLockoutSeconds: Int = 0
+    val remainingLockoutSeconds: Int = 0,
+    val driveOwnerEmail: String? = null,
+    val isGoogleVerifying: Boolean = false,
+    val googleVerifyError: String? = null,
+    val isGoogleVerifiedForReset: Boolean = false
 ) {
     val isLockedOut: Boolean
         get() = remainingLockoutSeconds > 0
@@ -50,16 +61,21 @@ data class LockGateUiState(
 sealed interface LockGateEvent {
     data object Unlocked : LockGateEvent
     data object VaultResetAndUnlocked : LockGateEvent
+    data object GoogleVerifiedForReset : LockGateEvent
 }
 
 /**
  * ViewModel for [LockGateScreen], supporting Biometric-only, PIN-only, or combined unlock,
- * persistent 5-attempt 30-second lockout countdown, and Forgot PIN recovery / vault wipe.
+ * persistent 5-attempt 30-second lockout countdown, and Forgot PIN recovery (biometric PIN reset,
+ * or Google-account-verified vault wipe when biometrics are off).
  */
 @HiltViewModel
 class LockGateViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val settingsRepository: SettingsRepository,
     private val securityRepository: SecurityRepository,
+    private val authRepository: AuthRepository,
+    private val googleDriveAuthHelper: GoogleDriveAuthHelper,
     private val manageLockUseCase: ManageLockUseCase
 ) : ViewModel() {
 
@@ -67,6 +83,10 @@ class LockGateViewModel @Inject constructor(
     private val _errorType = MutableStateFlow(LockErrorType.NONE)
     private val _customErrorText = MutableStateFlow<String?>(null)
     private val _remainingSeconds = MutableStateFlow(0)
+    private val _driveOwnerEmail = MutableStateFlow<String?>(null)
+    private val _isGoogleVerifying = MutableStateFlow(false)
+    private val _googleVerifyError = MutableStateFlow<String?>(null)
+    private val _isGoogleVerifiedForReset = MutableStateFlow(false)
 
     private val _events = MutableSharedFlow<LockGateEvent>()
     val events: SharedFlow<LockGateEvent> = _events.asSharedFlow()
@@ -77,7 +97,12 @@ class LockGateViewModel @Inject constructor(
         securityRepository.hasPinConfigured(),
         _errorType,
         _customErrorText,
-        _remainingSeconds
+        _remainingSeconds,
+        authRepository.observeAccount(),
+        _driveOwnerEmail,
+        _isGoogleVerifying,
+        _googleVerifyError,
+        _isGoogleVerifiedForReset
     ) { values ->
         val pin = values[0] as String
         val settings = values[1] as com.example.domain.model.AppSettings
@@ -85,6 +110,11 @@ class LockGateViewModel @Inject constructor(
         val errorType = values[3] as LockErrorType
         val customError = values[4] as String?
         val lockoutSeconds = values[5] as Int
+        val account = values[6] as com.example.domain.model.AuthAccount
+        val storedOwnerEmail = values[7] as String?
+        val isGoogleVerifying = values[8] as Boolean
+        val googleVerifyError = values[9] as String?
+        val isGoogleVerified = values[10] as Boolean
 
         LockGateUiState(
             enteredPin = pin,
@@ -93,7 +123,11 @@ class LockGateViewModel @Inject constructor(
             hasPinConfigured = hasPin,
             errorType = if (lockoutSeconds > 0) LockErrorType.LOCKED_OUT else errorType,
             customErrorText = customError,
-            remainingLockoutSeconds = lockoutSeconds
+            remainingLockoutSeconds = lockoutSeconds,
+            driveOwnerEmail = account.email ?: storedOwnerEmail,
+            isGoogleVerifying = isGoogleVerifying,
+            googleVerifyError = googleVerifyError,
+            isGoogleVerifiedForReset = isGoogleVerified
         )
     }.stateIn(
         scope = viewModelScope,
@@ -103,7 +137,10 @@ class LockGateViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            securityRepository.observeLockoutUntilMillis().collect { lockoutUntil ->
+            _driveOwnerEmail.value = authRepository.getDriveOwnerEmail()
+        }
+        viewModelScope.launch {
+            securityRepository.observeLockoutUntilMillis().collectLatest { lockoutUntil ->
                 while (true) {
                     val now = System.currentTimeMillis()
                     if (lockoutUntil <= now) {
@@ -177,6 +214,47 @@ class LockGateViewModel @Inject constructor(
         }
     }
 
+    fun prepareGoogleVerification() {
+        _googleVerifyError.value = null
+        viewModelScope.launch {
+            _driveOwnerEmail.value = authRepository.getDriveOwnerEmail()
+        }
+    }
+
+    fun verifyGoogleAccountForReset(activity: Activity) {
+        if (_isGoogleVerifying.value) return
+        viewModelScope.launch {
+            _isGoogleVerifying.value = true
+            _googleVerifyError.value = null
+            when (val signInRes = googleDriveAuthHelper.signInWithGoogle(activity)) {
+                is AppResult.Success -> {
+                    val profile = signInRes.data
+                    val expectedOwner = authRepository.getDriveOwnerEmail()
+                    if (!manageLockUseCase.validateGoogleOwnerForReset(expectedOwner, profile.email)) {
+                        _isGoogleVerifiedForReset.value = false
+                        _googleVerifyError.value = context.getString(
+                            R.string.lock_forgot_pin_google_wrong_account,
+                            expectedOwner.orEmpty()
+                        )
+                    } else {
+                        if (expectedOwner == null) {
+                            authRepository.saveSession(profile.email, profile.displayName, profile.photoUrl, null)
+                            _driveOwnerEmail.value = profile.email
+                        }
+                        _isGoogleVerifiedForReset.value = true
+                        _googleVerifyError.value = null
+                        _events.emit(LockGateEvent.GoogleVerifiedForReset)
+                    }
+                }
+                is AppResult.Error -> {
+                    _isGoogleVerifiedForReset.value = false
+                    _googleVerifyError.value = signInRes.failure.message
+                }
+            }
+            _isGoogleVerifying.value = false
+        }
+    }
+
     fun resetPinAfterBiometric(newPin: String, confirmPin: String) {
         viewModelScope.launch {
             when (manageLockUseCase.validateNewPin(newPin, confirmPin)) {
@@ -205,10 +283,15 @@ class LockGateViewModel @Inject constructor(
 
     fun resetVaultWithConfirmation(word: String) {
         viewModelScope.launch {
-            when (manageLockUseCase.resetVaultAndClearPin(word)) {
+            val res = manageLockUseCase.resetVaultAndClearPin(
+                confirmationWord = word,
+                googleOwnerVerified = _isGoogleVerifiedForReset.value
+            )
+            when (res) {
                 is AppResult.Success -> {
                     _enteredPin.value = ""
                     _errorType.value = LockErrorType.NONE
+                    _isGoogleVerifiedForReset.value = false
                     _events.emit(LockGateEvent.VaultResetAndUnlocked)
                 }
                 is AppResult.Error -> {
@@ -223,5 +306,6 @@ class LockGateViewModel @Inject constructor(
             _errorType.value = LockErrorType.NONE
             _customErrorText.value = null
         }
+        _googleVerifyError.value = null
     }
 }

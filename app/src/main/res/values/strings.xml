@@ -370,4 +370,57 @@
     <string name="update_install_now">Install Update Now</string>
     <string name="update_now">Update Now</string>
     <string name="update_open_browser">Open in Browser</string>
+
+    <!-- Step 3: Library, Import, Thumbnails, File Actions & Home -->
+    <string name="duplicate_pdf_title">This PDF is already in your library</string>
+    <string name="duplicate_pdf_message">A PDF with identical content is already saved as \"%1$s\". Do you want to import it anyway?</string>
+    <string name="duplicate_import_anyway">Import anyway</string>
+    <string name="pdf_password_title">Password Protected PDF</string>
+    <string name="pdf_password_message">Enter the password to open \"%1$s\".</string>
+    <string name="pdf_password_hint">PDF password</string>
+    <string name="pdf_password_incorrect">Incorrect password. Please try again.</string>
+    <string name="pdf_password_unlock">Open PDF</string>
+    <string name="library_sort_title">Sort by</string>
+    <string name="sort_name_asc">Name (A–Z)</string>
+    <string name="sort_name_desc">Name (Z–A)</string>
+    <string name="sort_date_desc">Date (Newest first)</string>
+    <string name="sort_date_asc">Date (Oldest first)</string>
+    <string name="sort_size_desc">Size (Largest first)</string>
+    <string name="sort_size_asc">Size (Smallest first)</string>
+    <string name="library_search_hint">Search by filename or PDF text…</string>
+    <string name="library_selected_count">%1$d selected</string>
+    <string name="library_select_all">Select all</string>
+    <string name="library_clear_selection">Clear selection</string>
+    <string name="file_details_size">Size</string>
+    <string name="file_details_pages">Pages</string>
+    <string name="file_details_created">Created</string>
+    <string name="file_details_updated">Updated</string>
+    <string name="file_details_sync">Sync state</string>
+    <string name="file_rename_title">Rename PDF</string>
+    <string name="file_rename_hint">Document name</string>
+    <string name="file_rename_empty_error">Name cannot be empty.</string>
+    <string name="file_rename_duplicate_error">A PDF with this name already exists here.</string>
+    <string name="folder_delete_title">Delete Folder?</string>
+    <string name="folder_delete_message">Delete \"%1$s\"? PDFs inside will be moved to Trash for 30 days.</string>
+    <string name="sync_state_uploading">Uploading</string>
+    <string name="sync_state_drive_deleted">Removed from Drive</string>
+    <string name="home_sync_banner_syncing">Syncing with Google Drive…</string>
+    <string name="home_sync_banner_done">All files synced with Drive</string>
+    <string name="home_sync_banner_failed">Sync failed (%1$d). Tap Retry.</string>
+    <string name="home_sync_retry">Retry</string>
+    <string name="view_mode_grid">Grid view</string>
+    <string name="view_mode_list">List view</string>
+
+    <!-- Step 4: Secure Folder Move Out & Google Forgot PIN Verification -->
+    <string name="secure_folder_move_out">Move to Library</string>
+    <string name="secure_folder_move_out_title">Move out of Secure Folder?</string>
+    <string name="secure_folder_move_out_message">\"%1$s\" will be decrypted and returned to your regular PDF library.</string>
+    <string name="secure_folder_moved_out">Moved \"%1$s\" to library</string>
+    <string name="secure_folder_encrypted_added">Encrypted &amp; added to Secure Folder</string>
+    <string name="secure_folder_deleted">Deleted from Secure Folder</string>
+    <string name="lock_forgot_pin_google_title">Verify Google Account</string>
+    <string name="lock_forgot_pin_google_msg">Because Biometric unlock is off, sign in with the Google account that owns your Drive (%1$s) before resetting your PIN and Secure Folder.</string>
+    <string name="lock_forgot_pin_google_msg_any">Because Biometric unlock is off, sign in with the Google account that owns your Drive before resetting your PIN and Secure Folder.</string>
+    <string name="lock_forgot_pin_google_btn">Sign in with Google</string>
+    <string name="lock_forgot_pin_google_wrong_account">Please sign in with %1$s (the Google account that owns Drive).</string>
 </resources>

@@ -8,6 +8,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.domain.model.AppFailure
 import com.example.domain.model.AppResult
 import com.example.domain.model.AppSettings
 import com.example.domain.model.AuthAccount
@@ -37,12 +38,19 @@ import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
 
+data class PendingDuplicateImport(
+    val uriString: String,
+    val existingTitle: String,
+    val folderId: String? = null
+)
+
 data class MainUiState(
     val settings: AppSettings = AppSettings(),
     val account: AuthAccount = AuthAccount(null, null, null, isSignedIn = false, hasDriveAccess = false),
     val isLocked: Boolean = false,
     val isSigningIn: Boolean = false,
-    val isSettingsLoaded: Boolean = false
+    val isSettingsLoaded: Boolean = false,
+    val pendingDuplicate: PendingDuplicateImport? = null
 )
 
 sealed interface MainEvent {
@@ -79,20 +87,24 @@ class MainViewModel @Inject constructor(
     val events: SharedFlow<MainEvent> = _events.asSharedFlow()
 
     private val _pendingConsentEmail = MutableStateFlow<GoogleDriveAuthHelper.GoogleUserProfile?>(null)
+    private val _pendingDuplicate = MutableStateFlow<PendingDuplicateImport?>(null)
+    private val pendingIncomingQueue = ArrayDeque<String>()
     private var backgroundedAtMillis: Long? = null
 
     val uiState: StateFlow<MainUiState> = combine(
         settingsRepository.observeSettings(),
         authRepository.observeAccount(),
         _isLocked.asStateFlow(),
-        _isSigningIn.asStateFlow()
-    ) { settings, account, locked, signingIn ->
+        _isSigningIn.asStateFlow(),
+        _pendingDuplicate.asStateFlow()
+    ) { settings, account, locked, signingIn, duplicate ->
         MainUiState(
             settings = settings,
             account = account,
             isLocked = locked && settings.appLockEnabled,
             isSigningIn = signingIn,
-            isSettingsLoaded = true
+            isSettingsLoaded = true,
+            pendingDuplicate = duplicate
         )
     }.stateIn(
         scope = viewModelScope,
@@ -226,15 +238,73 @@ class MainViewModel @Inject constructor(
     }
 
     fun handleIncomingPdfUri(uriString: String) {
+        handleIncomingPdfUris(listOf(uriString))
+    }
+
+    fun handleIncomingPdfUris(uriStrings: List<String>) {
+        if (uriStrings.isEmpty()) return
         viewModelScope.launch {
-            when (val res = importPdfUseCase(uriString)) {
+            pendingIncomingQueue.addAll(uriStrings)
+            if (_pendingDuplicate.value == null) {
+                processNextIncomingUri(openOnSuccess = uriStrings.size == 1)
+            }
+        }
+    }
+
+    private suspend fun processNextIncomingUri(openOnSuccess: Boolean) {
+        var lastOpenedId: String? = null
+        while (pendingIncomingQueue.isNotEmpty()) {
+            val nextUri = pendingIncomingQueue.removeFirst()
+            when (val res = importPdfUseCase(nextUri, allowDuplicate = false)) {
                 is AppResult.Success -> {
-                    _events.emit(MainEvent.OpenImportedPdf(res.data.id))
+                    lastOpenedId = res.data.id
+                    if (openOnSuccess && pendingIncomingQueue.isEmpty()) {
+                        _events.emit(MainEvent.OpenImportedPdf(res.data.id))
+                    }
+                }
+                is AppResult.Error -> {
+                    val failure = res.failure
+                    if (failure is AppFailure.DuplicateFile) {
+                        _pendingDuplicate.value = PendingDuplicateImport(
+                            uriString = nextUri,
+                            existingTitle = failure.existingTitle
+                        )
+                        return
+                    } else {
+                        _events.emit(MainEvent.ShowMessage(failure.message))
+                    }
+                }
+            }
+        }
+        if (!openOnSuccess && lastOpenedId != null) {
+            _events.emit(MainEvent.OpenImportedPdf(lastOpenedId))
+        }
+    }
+
+    fun confirmIncomingDuplicateImport() {
+        val dup = _pendingDuplicate.value ?: return
+        _pendingDuplicate.value = null
+        viewModelScope.launch {
+            when (val res = importPdfUseCase(dup.uriString, allowDuplicate = true)) {
+                is AppResult.Success -> {
+                    if (pendingIncomingQueue.isEmpty()) {
+                        _events.emit(MainEvent.OpenImportedPdf(res.data.id))
+                    } else {
+                        processNextIncomingUri(openOnSuccess = false)
+                    }
                 }
                 is AppResult.Error -> {
                     _events.emit(MainEvent.ShowMessage(res.failure.message))
+                    processNextIncomingUri(openOnSuccess = false)
                 }
             }
+        }
+    }
+
+    fun dismissIncomingDuplicateImport() {
+        _pendingDuplicate.value = null
+        viewModelScope.launch {
+            processNextIncomingUri(openOnSuccess = false)
         }
     }
 
