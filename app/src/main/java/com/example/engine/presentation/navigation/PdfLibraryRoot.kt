@@ -128,16 +128,45 @@ fun PdfLibraryRoot(
         }
     }
 
+    val updateState by mainViewModel.updateState.collectAsStateWithLifecycle()
+    val rootStage = when {
+        !mainUiState.isStartupReady -> 0
+        updateState is UpdateState.UpdateAvailable -> 1
+        else -> 2
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         Crossfade(
-            targetState = mainUiState.isSettingsLoaded,
+            targetState = rootStage,
             animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
             label = "app_launch_crossfade"
-        ) { isLoaded ->
-            if (!isLoaded) {
-                LaunchSplashOverlay()
-            } else {
-                val navController = rememberNavController()
+        ) { stage ->
+            when (stage) {
+                0 -> LaunchSplashOverlay()
+                1 -> {
+                    val updateAvailable = updateState as? UpdateState.UpdateAvailable
+                    BackHandler(enabled = true) {}
+                    LaunchSplashOverlay()
+                    if (updateAvailable != null) {
+                        ForceUpdateDialog(
+                            state = updateAvailable,
+                            language = mainUiState.settings.language,
+                            onStartDownloadAndInstall = mainViewModel::startUpdateDownloadAndInstall,
+                            onGrantInstallPermission = {
+                                if (activity != null) mainViewModel.grantInstallPermission(activity)
+                            },
+                            onLaunchInstaller = mainViewModel::launchInstaller,
+                            onOpenBrowserFallback = { url ->
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                context.startActivity(intent)
+                            }
+                        )
+                    }
+                }
+                else -> {
+                    val navController = rememberNavController()
                 val startDestination = remember {
                     if (mainUiState.settings.onboardingCompleted) {
                         NavRoute.Home
@@ -661,67 +690,47 @@ fun PdfLibraryRoot(
             }
         }
     }
-            }
-        }
 
-        if (mainUiState.isLocked) {
-            BackHandler(enabled = true) {}
-            val lockVm: LockGateViewModel = hiltViewModel(key = "app_lock_gate")
-            val lockState by lockVm.uiState.collectAsStateWithLifecycle()
-            var showVaultResetTrigger by remember { mutableStateOf(false) }
-            LaunchedEffect(Unit) {
-                lockVm.events.collect { ev ->
-                    when (ev) {
-                        is LockGateEvent.Unlocked,
-                        is LockGateEvent.VaultResetAndUnlocked -> mainViewModel.unlockApp()
-                        is LockGateEvent.GoogleVerifiedForReset -> showVaultResetTrigger = true
+                    if (mainUiState.isLocked) {
+                        BackHandler(enabled = true) {}
+                        val lockVm: LockGateViewModel = hiltViewModel(key = "app_lock_gate")
+                        val lockState by lockVm.uiState.collectAsStateWithLifecycle()
+                        var showVaultResetTrigger by remember { mutableStateOf(false) }
+                        LaunchedEffect(Unit) {
+                            lockVm.events.collect { ev ->
+                                when (ev) {
+                                    is LockGateEvent.Unlocked,
+                                    is LockGateEvent.VaultResetAndUnlocked -> mainViewModel.unlockApp()
+                                    is LockGateEvent.GoogleVerifiedForReset -> showVaultResetTrigger = true
+                                }
+                            }
+                        }
+                        LockGateScreen(
+                            purpose = LockGatePurpose.APP_LOCK,
+                            uiState = lockState,
+                            onDigitPressed = lockVm::onDigitPressed,
+                            onBackspace = lockVm::onBackspace,
+                            onVerifyPin = lockVm::verifyPin,
+                            onBiometricSuccess = lockVm::onBiometricSuccess,
+                            onResetPinAfterBiometric = lockVm::resetPinAfterBiometric,
+                            onPrepareGoogleResetVerification = lockVm::prepareGoogleVerification,
+                            onVerifyGoogleForReset = lockVm::verifyGoogleAccountForReset,
+                            onResetVaultWithWord = lockVm::resetVaultWithConfirmation,
+                            onClearError = lockVm::clearError,
+                            showVaultResetTrigger = showVaultResetTrigger,
+                            onConsumeVaultResetTrigger = { showVaultResetTrigger = false }
+                        )
+                    }
+
+                    mainUiState.pendingDuplicate?.let { dup ->
+                        DuplicatePdfDialog(
+                            existingTitle = dup.existingTitle,
+                            onImportAnyway = mainViewModel::confirmIncomingDuplicateImport,
+                            onCancel = mainViewModel::dismissIncomingDuplicateImport
+                        )
                     }
                 }
             }
-            LockGateScreen(
-                purpose = LockGatePurpose.APP_LOCK,
-                uiState = lockState,
-                onDigitPressed = lockVm::onDigitPressed,
-                onBackspace = lockVm::onBackspace,
-                onVerifyPin = lockVm::verifyPin,
-                onBiometricSuccess = lockVm::onBiometricSuccess,
-                onResetPinAfterBiometric = lockVm::resetPinAfterBiometric,
-                onPrepareGoogleResetVerification = lockVm::prepareGoogleVerification,
-                onVerifyGoogleForReset = lockVm::verifyGoogleAccountForReset,
-                onResetVaultWithWord = lockVm::resetVaultWithConfirmation,
-                onClearError = lockVm::clearError,
-                showVaultResetTrigger = showVaultResetTrigger,
-                onConsumeVaultResetTrigger = { showVaultResetTrigger = false }
-            )
-        }
-
-        // Mandatory blocking modal dialog when an update is available
-        val updateState by mainViewModel.updateState.collectAsStateWithLifecycle()
-        if (updateState is UpdateState.UpdateAvailable) {
-            val updateAvailable = updateState as UpdateState.UpdateAvailable
-            ForceUpdateDialog(
-                state = updateAvailable,
-                language = mainUiState.settings.language,
-                onStartDownloadAndInstall = mainViewModel::startUpdateDownloadAndInstall,
-                onGrantInstallPermission = {
-                    if (activity != null) mainViewModel.grantInstallPermission(activity)
-                },
-                onLaunchInstaller = mainViewModel::launchInstaller,
-                onOpenBrowserFallback = { url ->
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    context.startActivity(intent)
-                }
-            )
-        }
-
-        mainUiState.pendingDuplicate?.let { dup ->
-            DuplicatePdfDialog(
-                existingTitle = dup.existingTitle,
-                onImportAnyway = mainViewModel::confirmIncomingDuplicateImport,
-                onCancel = mainViewModel::dismissIncomingDuplicateImport
-            )
         }
     }
 }

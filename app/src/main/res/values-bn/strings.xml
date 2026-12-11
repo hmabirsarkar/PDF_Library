@@ -385,18 +385,18 @@
     <string name="faq_q10">অ্যাপ লক পিন ভুলে গেলে বা পরিবর্তন করতে চাইলে কী করব?</string>
     <string name="faq_a10">সেটিংস স্ক্রিনে অ্যাপ লক → পিন লক অপশনে গিয়ে যেকোনো সময় আপনার ৪ থেকে ৬ সংখ্যার নতুন নিরাপত্তা পিন সেট বা পরিবর্তন করতে পারবেন।</string>
 
-    <string name="update_required_title">অ্যাপ আপডেট আবশ্যক</string>
-    <string name="update_required_desc">পিডিএফ লাইব্রেরির একটি নতুন ভার্সন প্রকাশিত হয়েছে। অ্যাপটি ব্যবহার চালিয়ে যেতে অনুগ্রহ করে আপডেট করুন।</string>
-    <string name="update_current_label">বর্তমান ভার্সন</string>
-    <string name="update_new_label">নতুন ভার্সন</string>
+    <string name="update_required_title">নতুন আপডেট এসেছে</string>
+    <string name="update_required_desc">অ্যাপটি ব্যবহার করতে নতুন ভার্সনে আপডেট করুন।</string>
+    <string name="update_current_label">বর্তমান</string>
+    <string name="update_new_label">নতুন</string>
     <string name="update_whats_new">নতুন কী আছে:</string>
-    <string name="update_downloading_pct">ডাউনলোড হচ্ছে: %1$d%%</string>
+    <string name="update_downloading_pct">ডাউনলোড হচ্ছে %1$d%%</string>
     <string name="update_retry_download">আবার চেষ্টা করুন</string>
-    <string name="update_install_perm_desc">অ্যাপ ইনস্টল করার জন্য সেটিংস থেকে অনুমতি প্রয়োজন। অনুমতি দিন বাটনে চাপ দিয়ে অনুমতি চালু করুন।</string>
-    <string name="update_grant_permission">অনুমতি দিন (Settings)</string>
+    <string name="update_install_perm_desc">ইনস্টল করতে সেটিংস থেকে অনুমতি দিন।</string>
+    <string name="update_grant_permission">অনুমতি দিন</string>
     <string name="update_install_now">এখনই ইনস্টল করুন</string>
     <string name="update_now">এখনই আপডেট করুন</string>
-    <string name="update_open_browser">ব্রাউজারে রিলিজ পেজ খুলুন</string>
+    <string name="update_open_browser">ব্রাউজারে ডাউনলোড করুন</string>
 
     <!-- Step 3: Library, Import, Thumbnails, File Actions & Home -->
     <string name="duplicate_pdf_title">এই পিডিএফটি ইতোমধ্যে আপনার লাইব্রেরিতে রয়েছে</string>

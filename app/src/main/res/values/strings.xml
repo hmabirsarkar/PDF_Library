@@ -384,18 +384,18 @@
     <string name="faq_q10">How do I set or change my App Lock PIN?</string>
     <string name="faq_a10">Navigate to Settings → App Lock → PIN Lock to configure or change your 4–6 digit security PIN at any time.</string>
 
-    <string name="update_required_title">App Update Required</string>
-    <string name="update_required_desc">A critical new version of PDF Library is available. You must update to continue using the application.</string>
+    <string name="update_required_title">Update Required</string>
+    <string name="update_required_desc">Please update to the latest version to continue.</string>
     <string name="update_current_label">Current</string>
-    <string name="update_new_label">New Version</string>
+    <string name="update_new_label">New</string>
     <string name="update_whats_new">What\'s New:</string>
-    <string name="update_downloading_pct">Downloading: %1$d%%</string>
-    <string name="update_retry_download">Retry Download</string>
-    <string name="update_install_perm_desc">Unknown app install permission required. Tap below to enable in Settings, then tap Install.</string>
-    <string name="update_grant_permission">Grant Permission</string>
-    <string name="update_install_now">Install Update Now</string>
+    <string name="update_downloading_pct">Downloading %1$d%%</string>
+    <string name="update_retry_download">Try Again</string>
+    <string name="update_install_perm_desc">Allow app installs from Settings to continue.</string>
+    <string name="update_grant_permission">Allow Install</string>
+    <string name="update_install_now">Install Now</string>
     <string name="update_now">Update Now</string>
-    <string name="update_open_browser">Open in Browser</string>
+    <string name="update_open_browser">Download via Browser</string>
 
     <!-- Step 3: Library, Import, Thumbnails, File Actions & Home -->
     <string name="duplicate_pdf_title">This PDF is already in your library</string>

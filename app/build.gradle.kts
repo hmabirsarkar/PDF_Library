@@ -15,11 +15,21 @@ android {
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
+    val propVersionCode = (project.findProperty("appVersionCode") as? String)?.toIntOrNull()
+      ?: System.getenv("APP_VERSION_CODE")?.toIntOrNull()
+    val propVersionName = (project.findProperty("appVersionName") as? String)?.trim()?.takeIf { it.isNotEmpty() }
+      ?: System.getenv("APP_VERSION_NAME")?.trim()?.takeIf { it.isNotEmpty() }
+    val propGithubRepo = (project.findProperty("githubRepo") as? String)?.trim()?.takeIf { it.isNotEmpty() }
+      ?: System.getenv("GITHUB_REPOSITORY")?.trim()?.takeIf { it.isNotEmpty() }
+      ?: ""
+
     applicationId = "com.hmibrahim.pdflibrary"
     minSdk = 26
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0.0"
+    versionCode = propVersionCode ?: 1
+    versionName = propVersionName ?: "1.0.0"
+
+    buildConfigField("String", "GITHUB_REPO", "\"${propGithubRepo.replace("\"", "")}\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

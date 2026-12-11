@@ -31,73 +31,151 @@ class AppUpdateManager @Inject constructor(
     private val okHttpClient: OkHttpClient
 ) {
     private val updateDir = File(context.cacheDir, "updates").apply { mkdirs() }
+    private val cachePrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     suspend fun checkForUpdate(): AppResult<AppUpdateInfo?> = withContext(Dispatchers.IO) {
-        val repoCandidates = listOf(
-            "hmabirsarkar/PDF_Library",
-            "hmabirsarkar/-PDF-Library",
-            "hmabirsarkar/PDF-Library"
-        )
+        val configuredRepo = BuildConfig.GITHUB_REPO.trim()
+        val repoCandidates = buildList {
+            if (configuredRepo.isNotEmpty()) add(configuredRepo)
+            add("hmabirsarkar/PDF_Library")
+            add("hmabirsarkar/-PDF-Library")
+            add("hmabirsarkar/PDF-Library")
+        }.distinct()
+
+        var sawSuccessfulResponse = false
+        var sawNotFound = false
+        var lastFailure: AppFailure? = null
 
         for (repo in repoCandidates) {
             val url = "https://api.github.com/repos/$repo/releases/latest"
             val request = Request.Builder()
                 .url(url)
                 .header("Accept", "application/vnd.github+json")
+                .header("Cache-Control", "no-cache")
                 .header("User-Agent", "PDF-Library-Android")
                 .build()
 
             try {
                 okHttpClient.newCall(request).execute().use { response ->
-                    if (response.isSuccessful) {
-                        val body = response.body?.string() ?: return@use
-                        val json = JSONObject(body)
-                        val tagName = json.optString("tag_name", "")
-                        val releaseName = json.optString("name", tagName)
-                        val releaseBody = json.optString("body", "")
-                        val htmlUrl = json.optString("html_url", "https://github.com/$repo/releases")
+                    when {
+                        response.isSuccessful -> {
+                            sawSuccessfulResponse = true
+                            val body = response.body?.string() ?: return@use
+                            val json = JSONObject(body)
+                            val tagName = json.optString("tag_name", "")
+                            val releaseName = json.optString("name", tagName)
+                            val releaseBody = json.optString("body", "")
+                            val htmlUrl = json.optString("html_url", "https://github.com/$repo/releases")
 
-                        val assetsArray = json.optJSONArray("assets") ?: return@use
-                        var apkUrl: String? = null
-                        var apkSize: Long = 0L
+                            val assetsArray = json.optJSONArray("assets") ?: return@use
+                            var apkUrl: String? = null
+                            var apkSize: Long = 0L
 
-                        for (i in 0 until assetsArray.length()) {
-                            val asset = assetsArray.getJSONObject(i)
-                            val name = asset.optString("name", "")
-                            if (name.endsWith(".apk", ignoreCase = true)) {
-                                apkUrl = asset.optString("browser_download_url")
-                                apkSize = asset.optLong("size", 0L)
-                                break
+                            for (i in 0 until assetsArray.length()) {
+                                val asset = assetsArray.getJSONObject(i)
+                                val name = asset.optString("name", "")
+                                if (name.endsWith(".apk", ignoreCase = true)) {
+                                    apkUrl = asset.optString("browser_download_url")
+                                    apkSize = asset.optLong("size", 0L)
+                                    break
+                                }
                             }
-                        }
 
-                        if (!apkUrl.isNullOrBlank()) {
-                            val cleanRemoteTag = tagName.trim().removePrefix("v").removePrefix("V")
-                            val isNewer = isNewerVersion(cleanRemoteTag, BuildConfig.VERSION_NAME)
-                            if (isNewer) {
-                                return@withContext AppResult.Success(
-                                    AppUpdateInfo(
+                            if (!apkUrl.isNullOrBlank()) {
+                                val cleanRemoteTag = tagName.trim().removePrefix("v").removePrefix("V")
+                                val remoteVersionCode = parseVersionCodeFromReleaseBody(releaseBody)
+                                    ?: extractVersionCode(cleanRemoteTag)
+                                val isNewer = isNewerVersion(
+                                    remoteTag = cleanRemoteTag,
+                                    currentVersion = BuildConfig.VERSION_NAME,
+                                    remoteVersionCode = remoteVersionCode,
+                                    currentVersionCode = BuildConfig.VERSION_CODE.toLong()
+                                )
+                                if (isNewer) {
+                                    val info = AppUpdateInfo(
                                         versionName = cleanRemoteTag,
-                                        versionCode = extractVersionCode(cleanRemoteTag),
+                                        versionCode = remoteVersionCode,
                                         releaseTitle = releaseName.ifBlank { "Version $cleanRemoteTag" },
                                         releaseNotes = releaseBody,
                                         apkDownloadUrl = apkUrl,
                                         apkSize = apkSize,
                                         htmlUrl = htmlUrl
                                     )
-                                )
-                            } else {
-                                return@withContext AppResult.Success(null)
+                                    savePendingUpdate(info)
+                                    return@withContext AppResult.Success(info)
+                                } else {
+                                    clearPendingUpdate()
+                                    return@withContext AppResult.Success(null)
+                                }
                             }
+                        }
+                        response.code == 404 -> {
+                            sawNotFound = true
+                        }
+                        else -> {
+                            lastFailure = AppFailure.Network("GitHub returned HTTP ${response.code}")
                         }
                     }
                 }
-            } catch (_: Exception) {
-                // Continue to fallback repo
+            } catch (e: Exception) {
+                lastFailure = AppFailure.Network(e.message ?: "Unable to reach update server", e)
             }
         }
 
-        AppResult.Success(null)
+        if (sawSuccessfulResponse || (sawNotFound && lastFailure == null)) {
+            clearPendingUpdate()
+            AppResult.Success(null)
+        } else {
+            AppResult.Error(lastFailure ?: AppFailure.Network("Unable to check for updates"))
+        }
+    }
+
+    fun getCachedPendingUpdate(): AppUpdateInfo? {
+        val raw = cachePrefs.getString(KEY_PENDING_UPDATE_JSON, null) ?: return null
+        return runCatching {
+            val json = JSONObject(raw)
+            val info = AppUpdateInfo(
+                versionName = json.getString("versionName"),
+                versionCode = json.getLong("versionCode"),
+                releaseTitle = json.getString("releaseTitle"),
+                releaseNotes = json.optString("releaseNotes", ""),
+                apkDownloadUrl = json.getString("apkDownloadUrl"),
+                apkSize = json.optLong("apkSize", 0L),
+                htmlUrl = json.optString("htmlUrl", "")
+            )
+            val stillNewer = isNewerVersion(
+                remoteTag = info.versionName,
+                currentVersion = BuildConfig.VERSION_NAME,
+                remoteVersionCode = info.versionCode,
+                currentVersionCode = BuildConfig.VERSION_CODE.toLong()
+            )
+            if (stillNewer) {
+                info
+            } else {
+                clearPendingUpdate()
+                null
+            }
+        }.getOrElse {
+            clearPendingUpdate()
+            null
+        }
+    }
+
+    private fun savePendingUpdate(info: AppUpdateInfo) {
+        val json = JSONObject().apply {
+            put("versionName", info.versionName)
+            put("versionCode", info.versionCode)
+            put("releaseTitle", info.releaseTitle)
+            put("releaseNotes", info.releaseNotes)
+            put("apkDownloadUrl", info.apkDownloadUrl)
+            put("apkSize", info.apkSize)
+            put("htmlUrl", info.htmlUrl)
+        }
+        cachePrefs.edit().putString(KEY_PENDING_UPDATE_JSON, json.toString()).apply()
+    }
+
+    fun clearPendingUpdate() {
+        cachePrefs.edit().remove(KEY_PENDING_UPDATE_JSON).apply()
     }
 
     suspend fun downloadApk(
@@ -199,7 +277,12 @@ class AppUpdateManager @Inject constructor(
         }
     }
 
-    fun isNewerVersion(remoteTag: String, currentVersion: String): Boolean {
+    fun isNewerVersion(
+        remoteTag: String,
+        currentVersion: String,
+        remoteVersionCode: Long? = null,
+        currentVersionCode: Long? = null
+    ): Boolean {
         val cleanRemote = remoteTag.trim().removePrefix("v").removePrefix("V")
         val cleanCurrent = currentVersion.trim().removePrefix("v").removePrefix("V")
 
@@ -217,13 +300,23 @@ class AppUpdateManager @Inject constructor(
             if (r < c) return false
         }
 
-        val rBuild = extractBuildNumber(cleanRemote)
-        val cBuild = extractBuildNumber(cleanCurrent)
-        if (rBuild != null && cBuild != null && rBuild > cBuild) {
-            return true
+        val rBuild = extractBuildNumber(cleanRemote) ?: 0
+        val cBuild = extractBuildNumber(cleanCurrent) ?: 0
+        if (rBuild > cBuild) return true
+        if (rBuild < cBuild) return false
+
+        if (remoteVersionCode != null && currentVersionCode != null && remoteVersionCode > 0 && currentVersionCode > 0) {
+            return remoteVersionCode > currentVersionCode
         }
 
         return false
+    }
+
+    private fun parseVersionCodeFromReleaseBody(body: String): Long? {
+        val codeMatch = Regex("""\(Code\s+`?(\d+)`?\)""", RegexOption.IGNORE_CASE).find(body)
+        if (codeMatch != null) return codeMatch.groupValues[1].toLongOrNull()
+        val buildMatch = Regex("""Build(?:%20|\s+)(\d+)""", RegexOption.IGNORE_CASE).find(body)
+        return buildMatch?.groupValues?.get(1)?.toLongOrNull()
     }
 
     private fun extractVersionCode(versionString: String): Long {
@@ -240,5 +333,10 @@ class AppUpdateManager @Inject constructor(
     private fun extractBuildNumber(version: String): Int? {
         val match = Regex("""-b(\d+)""").find(version) ?: Regex("""b(\d+)""").find(version)
         return match?.groupValues?.get(1)?.toIntOrNull()
+    }
+
+    companion object {
+        private const val PREFS_NAME = "app_update_cache"
+        private const val KEY_PENDING_UPDATE_JSON = "pending_update_json"
     }
 }

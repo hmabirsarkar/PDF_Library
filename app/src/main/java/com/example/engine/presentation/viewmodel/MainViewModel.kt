@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import javax.inject.Inject
 
@@ -50,8 +51,12 @@ data class MainUiState(
     val isLocked: Boolean = false,
     val isSigningIn: Boolean = false,
     val isSettingsLoaded: Boolean = false,
+    val isInitialUpdateCheckDone: Boolean = false,
     val pendingDuplicate: PendingDuplicateImport? = null
-)
+) {
+    val isStartupReady: Boolean
+        get() = isSettingsLoaded && isInitialUpdateCheckDone
+}
 
 sealed interface MainEvent {
     data class RequestDriveConsent(val intentSenderRequest: IntentSenderRequest) : MainEvent
@@ -78,10 +83,12 @@ class MainViewModel @Inject constructor(
 
     private val _isLocked = MutableStateFlow(false)
     private val _isSigningIn = MutableStateFlow(false)
+    private val _isInitialUpdateCheckDone = MutableStateFlow(false)
     private val _updateState = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val updateState: StateFlow<UpdateState> = _updateState.asStateFlow()
 
     private var downloadedApkFile: File? = null
+    private var lastUpdateCheckAtMillis: Long = 0L
 
     private val _events = MutableSharedFlow<MainEvent>()
     val events: SharedFlow<MainEvent> = _events.asSharedFlow()
@@ -92,28 +99,36 @@ class MainViewModel @Inject constructor(
     private var backgroundedAtMillis: Long? = null
 
     val uiState: StateFlow<MainUiState> = combine(
-        settingsRepository.observeSettings(),
-        authRepository.observeAccount(),
-        _isLocked.asStateFlow(),
-        _isSigningIn.asStateFlow(),
-        _pendingDuplicate.asStateFlow()
-    ) { settings, account, locked, signingIn, duplicate ->
-        MainUiState(
-            settings = settings,
-            account = account,
-            isLocked = locked && settings.appLockEnabled,
-            isSigningIn = signingIn,
-            isSettingsLoaded = true,
-            pendingDuplicate = duplicate
-        )
+        combine(
+            settingsRepository.observeSettings(),
+            authRepository.observeAccount(),
+            _isLocked.asStateFlow(),
+            _isSigningIn.asStateFlow(),
+            _pendingDuplicate.asStateFlow()
+        ) { settings, account, locked, signingIn, duplicate ->
+            MainUiState(
+                settings = settings,
+                account = account,
+                isLocked = locked && settings.appLockEnabled,
+                isSigningIn = signingIn,
+                isSettingsLoaded = true,
+                pendingDuplicate = duplicate
+            )
+        },
+        _isInitialUpdateCheckDone.asStateFlow()
+    ) { partialState, updateCheckDone ->
+        partialState.copy(isInitialUpdateCheckDone = updateCheckDone)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.Eagerly,
-        initialValue = MainUiState(isSettingsLoaded = false)
+        initialValue = MainUiState(isSettingsLoaded = false, isInitialUpdateCheckDone = false)
     )
 
     init {
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
+        appUpdateManager.getCachedPendingUpdate()?.let { cached ->
+            _updateState.value = UpdateState.UpdateAvailable(cached)
+        }
         viewModelScope.launch {
             cacheManager.clearSecureTempFiles()
             var settings = settingsRepository.observeSettings().first()
@@ -125,67 +140,92 @@ class MainViewModel @Inject constructor(
             if (settings.appLockEnabled && (settings.biometricEnabled || (settings.pinEnabled && hasPin))) {
                 _isLocked.value = true
             }
-            checkForUpdates(manual = false)
+            withTimeoutOrNull(4_500L) {
+                performUpdateCheck(manual = false)
+            }
+            _isInitialUpdateCheckDone.value = true
         }
     }
 
     fun checkForUpdates(manual: Boolean = false) {
         viewModelScope.launch {
-            if (manual) {
-                _events.emit(MainEvent.ShowMessage("Checking for updates..."))
-            }
-            when (val res = appUpdateManager.checkForUpdate()) {
-                is AppResult.Success -> {
-                    val info = res.data
-                    if (info != null) {
+            performUpdateCheck(manual = manual)
+        }
+    }
+
+    private suspend fun performUpdateCheck(manual: Boolean) {
+        if (manual) {
+            _events.emit(MainEvent.ShowMessage("Checking for updates..."))
+        }
+        lastUpdateCheckAtMillis = System.currentTimeMillis()
+        when (val res = appUpdateManager.checkForUpdate()) {
+            is AppResult.Success -> {
+                val info = res.data
+                if (info != null) {
+                    val current = _updateState.value as? UpdateState.UpdateAvailable
+                    if (current != null && current.updateInfo.versionName == info.versionName) {
+                        _updateState.value = current.copy(updateInfo = info)
+                    } else {
                         _updateState.value = UpdateState.UpdateAvailable(info)
-                    } else if (manual) {
+                    }
+                } else {
+                    _updateState.value = UpdateState.UpToDate
+                    if (manual) {
                         _events.emit(MainEvent.ShowMessage("You are using the latest version (v${com.example.BuildConfig.VERSION_NAME})"))
                     }
                 }
-                is AppResult.Error -> {
-                    if (manual) {
-                        _events.emit(MainEvent.ShowMessage("Could not check for updates: ${res.failure.message}"))
-                    }
+            }
+            is AppResult.Error -> {
+                if (_updateState.value !is UpdateState.UpdateAvailable) {
+                    _updateState.value = UpdateState.UpToDate
+                }
+                if (manual) {
+                    _events.emit(MainEvent.ShowMessage("Could not check for updates: ${res.failure.message}"))
                 }
             }
         }
     }
 
     fun startUpdateDownloadAndInstall() {
-        val current = _updateState.value as? UpdateState.UpdateAvailable ?: return
+        val initial = _updateState.value as? UpdateState.UpdateAvailable ?: return
         viewModelScope.launch {
-            _updateState.value = current.copy(isDownloading = true, downloadProgress = 0f, error = null)
-            when (val downloadRes = appUpdateManager.downloadApk(current.updateInfo) { downloaded, total, progress ->
-                _updateState.value = current.copy(
+            _updateState.value = initial.copy(isDownloading = true, downloadProgress = 0f, error = null)
+            when (val downloadRes = appUpdateManager.downloadApk(initial.updateInfo) { downloaded, total, progress ->
+                val latest = _updateState.value as? UpdateState.UpdateAvailable ?: initial
+                _updateState.value = latest.copy(
                     isDownloading = true,
                     downloadedBytes = downloaded,
                     totalBytes = total,
-                    downloadProgress = progress
+                    downloadProgress = progress,
+                    error = null
                 )
             }) {
                 is AppResult.Success -> {
                     val apkFile = downloadRes.data
                     downloadedApkFile = apkFile
+                    val latest = _updateState.value as? UpdateState.UpdateAvailable ?: initial
                     if (appUpdateManager.canInstallPackages()) {
-                        _updateState.value = current.copy(
+                        _updateState.value = latest.copy(
                             isDownloading = false,
                             downloadProgress = 1f,
                             isReadyToInstall = true,
-                            requiresInstallPermission = false
+                            requiresInstallPermission = false,
+                            error = null
                         )
                         appUpdateManager.launchPackageInstaller(apkFile)
                     } else {
-                        _updateState.value = current.copy(
+                        _updateState.value = latest.copy(
                             isDownloading = false,
                             downloadProgress = 1f,
                             isReadyToInstall = true,
-                            requiresInstallPermission = true
+                            requiresInstallPermission = true,
+                            error = null
                         )
                     }
                 }
                 is AppResult.Error -> {
-                    _updateState.value = current.copy(
+                    val latest = _updateState.value as? UpdateState.UpdateAvailable ?: initial
+                    _updateState.value = latest.copy(
                         isDownloading = false,
                         error = downloadRes.failure.message
                     )
@@ -216,14 +256,26 @@ class MainViewModel @Inject constructor(
     }
 
     override fun onStart(owner: LifecycleOwner) {
-        val bgAt = backgroundedAtMillis ?: return
+        val bgAt = backgroundedAtMillis
         backgroundedAtMillis = null
         val now = System.currentTimeMillis()
-        viewModelScope.launch {
-            val settings = settingsRepository.observeSettings().first()
-            if (manageLockUseCase.shouldLockAfterBackground(settings, bgAt, now)) {
-                _isLocked.value = true
+        if (bgAt != null) {
+            viewModelScope.launch {
+                val settings = settingsRepository.observeSettings().first()
+                if (manageLockUseCase.shouldLockAfterBackground(settings, bgAt, now)) {
+                    _isLocked.value = true
+                }
             }
+        }
+
+        val currentUpdate = _updateState.value
+        if (currentUpdate is UpdateState.UpdateAvailable) {
+            if (currentUpdate.requiresInstallPermission && appUpdateManager.canInstallPackages()) {
+                _updateState.value = currentUpdate.copy(requiresInstallPermission = false)
+                launchInstaller()
+            }
+        } else if (_isInitialUpdateCheckDone.value && now - lastUpdateCheckAtMillis > 60_000L) {
+            checkForUpdates(manual = false)
         }
     }
 
