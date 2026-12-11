@@ -11,6 +11,7 @@ import com.example.domain.model.AutoLockTimeout
 import com.example.domain.model.DriveQuotaResult
 import com.example.domain.model.StorageBreakdownResult
 import com.example.domain.model.ThemeMode
+import com.example.domain.model.TranslationModelStatus
 import com.example.domain.repository.PdfRepository
 import com.example.domain.repository.SecurityRepository
 import com.example.domain.repository.SettingsRepository
@@ -54,7 +55,10 @@ data class SettingsUiState(
     val pendingLowerCacheLimitBytes: Long? = null,
     val customCacheValidationError: String? = null,
     val isBengaliModelReady: Boolean = false,
-    val isDownloadingModel: Boolean = false
+    val isDownloadingModel: Boolean = false,
+    val englishModelStatus: TranslationModelStatus = TranslationModelStatus.NOT_DOWNLOADED,
+    val bengaliModelStatus: TranslationModelStatus = TranslationModelStatus.NOT_DOWNLOADED,
+    val modelSizeBytes: Long = 30L * 1024L * 1024L
 )
 
 sealed interface SettingsEvent {
@@ -81,6 +85,8 @@ class SettingsViewModel @Inject constructor(
     private val _storageState = MutableStateFlow(StorageSettingsSlice())
     private val _bengaliReady = MutableStateFlow(false)
     private val _downloadingModel = MutableStateFlow(false)
+    private val _englishModelStatus = MutableStateFlow(TranslationModelStatus.NOT_DOWNLOADED)
+    private val _bengaliModelStatus = MutableStateFlow(TranslationModelStatus.NOT_DOWNLOADED)
     private val _events = MutableSharedFlow<SettingsEvent>()
     val events: SharedFlow<SettingsEvent> = _events.asSharedFlow()
 
@@ -90,7 +96,9 @@ class SettingsViewModel @Inject constructor(
         pdfRepository.observeEncryptedPdfs().map { it.size },
         _storageState,
         _bengaliReady,
-        _downloadingModel
+        _downloadingModel,
+        _englishModelStatus,
+        _bengaliModelStatus
     ) { values ->
         val settings = values[0] as AppSettings
         val hasPin = values[1] as Boolean
@@ -98,6 +106,8 @@ class SettingsViewModel @Inject constructor(
         val storage = values[3] as StorageSettingsSlice
         val bnReady = values[4] as Boolean
         val downloading = values[5] as Boolean
+        val enStatus = values[6] as TranslationModelStatus
+        val bnStatus = values[7] as TranslationModelStatus
 
         SettingsUiState(
             settings = settings,
@@ -109,7 +119,9 @@ class SettingsViewModel @Inject constructor(
             pendingLowerCacheLimitBytes = storage.pendingLowerCacheLimitBytes,
             customCacheValidationError = storage.customCacheValidationError,
             isBengaliModelReady = bnReady,
-            isDownloadingModel = downloading
+            isDownloadingModel = downloading,
+            englishModelStatus = enStatus,
+            bengaliModelStatus = bnStatus
         )
     }.stateIn(
         scope = viewModelScope,
@@ -126,11 +138,16 @@ class SettingsViewModel @Inject constructor(
             _storageState.update { it.copy(isLoading = true) }
             val breakdownDeferred = async { storageBreakdownUseCase() }
             val quotaDeferred = async { getDriveQuotaUseCase() }
-            val modelDeferred = async { translationRepository.isModelDownloaded(AppLanguage.BENGALI) }
+            val enModelDeferred = async { translationRepository.getModelStatus(AppLanguage.ENGLISH) }
+            val bnModelDeferred = async { translationRepository.getModelStatus(AppLanguage.BENGALI) }
 
             val breakdown = breakdownDeferred.await()
             val quota = quotaDeferred.await()
-            modelDeferred.await().onSuccess { _bengaliReady.value = it }
+            enModelDeferred.await().onSuccess { _englishModelStatus.value = it }
+            bnModelDeferred.await().onSuccess {
+                _bengaliModelStatus.value = it
+                _bengaliReady.value = (it == TranslationModelStatus.READY)
+            }
 
             _storageState.update {
                 it.copy(
@@ -299,17 +316,59 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun downloadBengaliModel() {
+    fun downloadModel(language: AppLanguage) {
         viewModelScope.launch {
-            _downloadingModel.value = true
-            when (val res = translationRepository.downloadModel(AppLanguage.BENGALI)) {
+            if (language == AppLanguage.ENGLISH) {
+                _englishModelStatus.value = TranslationModelStatus.DOWNLOADING
+            } else {
+                _bengaliModelStatus.value = TranslationModelStatus.DOWNLOADING
+                _downloadingModel.value = true
+            }
+            when (val res = translationRepository.downloadModel(language)) {
                 is AppResult.Success -> {
-                    _bengaliReady.value = true
-                    _events.emit(SettingsEvent.ShowMessage("Bengali offline translation model ready"))
+                    if (language == AppLanguage.ENGLISH) {
+                        _englishModelStatus.value = TranslationModelStatus.READY
+                        _events.emit(SettingsEvent.ShowMessage("English offline translation model ready"))
+                    } else {
+                        _bengaliModelStatus.value = TranslationModelStatus.READY
+                        _bengaliReady.value = true
+                        _events.emit(SettingsEvent.ShowMessage("Bengali offline translation model ready"))
+                    }
+                }
+                is AppResult.Error -> {
+                    if (language == AppLanguage.ENGLISH) {
+                        _englishModelStatus.value = TranslationModelStatus.NOT_DOWNLOADED
+                    } else {
+                        _bengaliModelStatus.value = TranslationModelStatus.NOT_DOWNLOADED
+                    }
+                    _events.emit(SettingsEvent.ShowMessage(res.failure.message))
+                }
+            }
+            if (language == AppLanguage.BENGALI) {
+                _downloadingModel.value = false
+            }
+        }
+    }
+
+    fun deleteModel(language: AppLanguage) {
+        viewModelScope.launch {
+            when (val res = translationRepository.deleteModel(language)) {
+                is AppResult.Success -> {
+                    if (language == AppLanguage.ENGLISH) {
+                        _englishModelStatus.value = TranslationModelStatus.NOT_DOWNLOADED
+                        _events.emit(SettingsEvent.ShowMessage("English translation model deleted"))
+                    } else {
+                        _bengaliModelStatus.value = TranslationModelStatus.NOT_DOWNLOADED
+                        _bengaliReady.value = false
+                        _events.emit(SettingsEvent.ShowMessage("Bengali translation model deleted"))
+                    }
                 }
                 is AppResult.Error -> _events.emit(SettingsEvent.ShowMessage(res.failure.message))
             }
-            _downloadingModel.value = false
         }
+    }
+
+    fun downloadBengaliModel() {
+        downloadModel(AppLanguage.BENGALI)
     }
 }

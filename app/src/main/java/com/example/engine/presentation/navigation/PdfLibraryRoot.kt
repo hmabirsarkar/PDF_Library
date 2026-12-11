@@ -463,11 +463,15 @@ fun PdfLibraryRoot(
                         ToolsScreen(
                             isBengaliModelReady = settingsState.isBengaliModelReady,
                             isDownloadingModel = settingsState.isDownloadingModel,
+                            englishModelStatus = settingsState.englishModelStatus,
+                            bengaliModelStatus = settingsState.bengaliModelStatus,
                             secureFileCount = settingsState.secureFileCount,
                             onOpenNotesAndBookmarks = { navController.navigate(NavRoute.NotesAndBookmarks) },
                             onOpenSecureFolder = { navController.navigate(NavRoute.SecureFolder) },
                             onOpenTrash = { navController.navigate(NavRoute.Trash) },
-                            onDownloadBengaliModel = settingsVm::downloadBengaliModel
+                            onDownloadBengaliModel = settingsVm::downloadBengaliModel,
+                            onDownloadModel = settingsVm::downloadModel,
+                            onDeleteModel = settingsVm::deleteModel
                         )
                     }
 
@@ -568,7 +572,9 @@ fun PdfLibraryRoot(
                                 navController.navigate(NavRoute.Reader(fileId, page))
                             },
                             onDeleteAnnotation = vm::deleteAnnotation,
-                            onDeleteBookmark = vm::deleteBookmark
+                            onDeleteBookmark = vm::deleteBookmark,
+                            onSearchQueryChanged = vm::setSearchQuery,
+                            onSelectFileFilter = vm::setSelectedFileFilter
                         )
                     }
 

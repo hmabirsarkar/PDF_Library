@@ -286,3 +286,23 @@ private fun ensureRemainingIndices(db: SupportSQLiteDatabase) {
     db.execSQL("CREATE INDEX IF NOT EXISTS `index_sync_queue_file_id_operation` ON `sync_queue` (`file_id`, `operation`)")
     db.execSQL("CREATE INDEX IF NOT EXISTS `index_sync_queue_status` ON `sync_queue` (`status`)")
 }
+
+/**
+ * Room database migration from version 4 to 5.
+ * Creates the `translations_cache` table for caching ML Kit on-device translations.
+ */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `translations_cache` (
+                `source_text_hash` TEXT NOT NULL,
+                `source_language` TEXT NOT NULL,
+                `target_language` TEXT NOT NULL,
+                `result` TEXT NOT NULL,
+                PRIMARY KEY(`source_text_hash`, `source_language`, `target_language`)
+            )
+            """.trimIndent()
+        )
+    }
+}

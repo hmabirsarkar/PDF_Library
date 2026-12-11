@@ -27,7 +27,7 @@ class DatabaseMigrationsTest {
             dbFile.absolutePath
         )
             .allowMainThreadQueries()
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .build()
 
     @Test
@@ -288,6 +288,81 @@ class DatabaseMigrationsTest {
             assertNotNull(loaded)
             assertTrue(loaded!!.isSecure)
             assertTrue(loaded.isEncrypted)
+        } finally {
+            roomDb.close()
+            dbFile.delete()
+        }
+    }
+
+    @Test
+    fun `migrate from v4 creates translations_cache table and permits insert and query`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dbFile = File(context.cacheDir, "test_mig_v4_${System.nanoTime()}.db").apply {
+            parentFile?.mkdirs()
+            delete()
+        }
+
+        SQLiteDatabase.openOrCreateDatabase(dbFile, null).use { sqlDb ->
+            sqlDb.execSQL(
+                """
+                CREATE TABLE `pdf_files` (
+                    `id` TEXT NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `drive_id` TEXT,
+                    `local_path` TEXT,
+                    `cache_path` TEXT,
+                    `thumbnail_path` TEXT,
+                    `size_bytes` INTEGER NOT NULL,
+                    `page_count` INTEGER NOT NULL,
+                    `folder_id` TEXT,
+                    `is_favorite` INTEGER NOT NULL,
+                    `is_offline` INTEGER NOT NULL,
+                    `is_secure` INTEGER NOT NULL DEFAULT 0,
+                    `is_encrypted` INTEGER NOT NULL DEFAULT 0,
+                    `has_password` INTEGER NOT NULL DEFAULT 0,
+                    `sync_state` TEXT NOT NULL,
+                    `last_opened_at` INTEGER,
+                    `last_read_page` INTEGER NOT NULL,
+                    `content_hash` TEXT,
+                    `extracted_text` TEXT,
+                    `created_at` INTEGER NOT NULL,
+                    `updated_at` INTEGER NOT NULL,
+                    `deleted_at` INTEGER,
+                    PRIMARY KEY(`id`)
+                )
+                """.trimIndent()
+            )
+            sqlDb.execSQL("CREATE INDEX `index_pdf_files_folder_id` ON `pdf_files` (`folder_id`)")
+            sqlDb.execSQL("CREATE INDEX `index_pdf_files_is_favorite` ON `pdf_files` (`is_favorite`)")
+            sqlDb.execSQL("CREATE INDEX `index_pdf_files_is_secure` ON `pdf_files` (`is_secure`)")
+            sqlDb.execSQL("CREATE INDEX `index_pdf_files_last_opened_at` ON `pdf_files` (`last_opened_at`)")
+            sqlDb.execSQL("CREATE INDEX `index_pdf_files_drive_id` ON `pdf_files` (`drive_id`)")
+            sqlDb.execSQL("CREATE INDEX `index_pdf_files_deleted_at` ON `pdf_files` (`deleted_at`)")
+            sqlDb.execSQL("CREATE TABLE `folders` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `parent_id` TEXT, `is_personal_category` INTEGER NOT NULL, `created_at` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+            sqlDb.execSQL("CREATE INDEX `index_folders_parent_id` ON `folders` (`parent_id`)")
+            sqlDb.execSQL("CREATE TABLE `annotations` (`id` TEXT NOT NULL, `file_id` TEXT NOT NULL, `page` INTEGER NOT NULL, `type` TEXT NOT NULL, `rects_json` TEXT NOT NULL, `color` INTEGER NOT NULL, `note_text` TEXT, `created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, `sync_state` TEXT NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`file_id`) REFERENCES `pdf_files`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+            sqlDb.execSQL("CREATE INDEX `index_annotations_file_id_page` ON `annotations` (`file_id`, `page`)")
+            sqlDb.execSQL("CREATE TABLE `bookmarks` (`id` TEXT NOT NULL, `file_id` TEXT NOT NULL, `page` INTEGER NOT NULL, `label` TEXT NOT NULL DEFAULT '', `created_at` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`file_id`) REFERENCES `pdf_files`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+            sqlDb.execSQL("CREATE INDEX `index_bookmarks_file_id_page` ON `bookmarks` (`file_id`, `page`)")
+            sqlDb.execSQL("CREATE TABLE `sync_queue` (`id` TEXT NOT NULL, `file_id` TEXT NOT NULL, `operation` TEXT NOT NULL, `status` TEXT NOT NULL, `retry_count` INTEGER NOT NULL, `next_retry_at` INTEGER NOT NULL, `last_error` TEXT, PRIMARY KEY(`id`))")
+            sqlDb.execSQL("CREATE INDEX `index_sync_queue_file_id_operation` ON `sync_queue` (`file_id`, `operation`)")
+            sqlDb.execSQL("CREATE INDEX `index_sync_queue_status` ON `sync_queue` (`status`)")
+            sqlDb.version = 4
+        }
+
+        val roomDb = openMigratedRoomDb(context, dbFile)
+        try {
+            val dao = roomDb.translationCacheDao()
+            val entity = com.example.data.local.entity.TranslationCacheEntity(
+                sourceTextHash = "abc123hash",
+                sourceLanguage = "ENGLISH",
+                targetLanguage = "BENGALI",
+                result = "অনুবাদ পরীক্ষা"
+            )
+            dao.insertTranslation(entity)
+
+            val cached = dao.getCachedResult("abc123hash", "ENGLISH", "BENGALI")
+            assertEquals("অনুবাদ পরীক্ষা", cached)
         } finally {
             roomDb.close()
             dbFile.delete()

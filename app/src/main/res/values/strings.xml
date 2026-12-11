@@ -72,6 +72,12 @@
     <string name="reader_action_bookmark">Bookmark</string>
     <string name="reader_save_new_copy">Save as new copy</string>
     <string name="reader_share_pdf">Share PDF</string>
+    <string name="reader_export_share">Export &amp; Share</string>
+    <string name="reader_zoom_action">Zoom</string>
+    <string name="reader_zoom_in">Zoom In</string>
+    <string name="reader_zoom_out">Zoom Out</string>
+    <string name="reader_zoom_reset">Reset Zoom</string>
+    <string name="reader_edit_sheet_title">Edit &amp; Export</string>
     <string name="reader_offline_unavailable">This file is not available offline.</string>
     <string name="reader_note_title">Add Note</string>
     <string name="reader_note_hint">Write your note for this page…</string>
@@ -84,11 +90,21 @@
 
     <!-- Notes & Bookmarks -->
     <string name="notes_bookmarks_title">Notes &amp; Bookmarks</string>
-    <string name="notes_tab">Notes &amp; Highlights</string>
+    <string name="highlights_tab">Highlights</string>
+    <string name="notes_only_tab">Notes</string>
     <string name="bookmarks_tab">Bookmarks</string>
+    <string name="notes_tab">Notes &amp; Highlights</string>
+    <string name="highlights_empty">No highlights saved yet.</string>
+    <string name="notes_only_empty">No notes saved yet.</string>
     <string name="notes_empty">No notes or highlights yet.</string>
     <string name="bookmarks_empty">No bookmarks saved yet.</string>
     <string name="page_number_label">Page %1$d</string>
+    <string name="filter_all_files">All Files</string>
+    <string name="search_notes_bookmarks_hint">Search notes, highlights, bookmarks…</string>
+    <string name="delete_annotation_confirm_title">Delete Annotation?</string>
+    <string name="delete_annotation_confirm_message">Are you sure you want to delete this annotation from the document?</string>
+    <string name="delete_bookmark_confirm_title">Delete Bookmark?</string>
+    <string name="delete_bookmark_confirm_message">Are you sure you want to delete this bookmark?</string>
 
     <!-- Cloud -->
     <string name="cloud_title">Cloud Services</string>
@@ -118,6 +134,16 @@
     <string name="tools_trash_desc">30-day recovery before permanent deletion</string>
     <string name="tools_translation_models">Offline Translation Models</string>
     <string name="tools_translation_models_desc">English ↔ Bengali on-device ML Kit</string>
+    <string name="tools_model_english">English Model</string>
+    <string name="tools_model_bengali">Bengali Model</string>
+    <string name="tools_model_status_ready">Ready</string>
+    <string name="tools_model_status_not_downloaded">Not downloaded</string>
+    <string name="tools_model_status_downloading">Downloading…</string>
+    <string name="tools_model_download">Download</string>
+    <string name="tools_model_delete">Delete</string>
+    <string name="tools_model_size_approx">~30 MB</string>
+    <string name="tools_model_delete_confirm_title">Delete Translation Model?</string>
+    <string name="tools_model_delete_confirm_msg">Are you sure you want to delete this offline translation model? You will need an internet connection to download it again.</string>
     <string name="tools_download_bn_model">Download Bengali Model</string>
     <string name="tools_model_ready">Bengali Model Ready Offline</string>
 

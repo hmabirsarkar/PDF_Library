@@ -35,8 +35,10 @@ import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.BorderColor
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Draw
+import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.FitScreen
 import androidx.compose.material.icons.filled.FormatUnderlined
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.SaveAs
@@ -46,6 +48,8 @@ import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.material.icons.filled.ZoomIn
+import androidx.compose.material.icons.filled.ZoomOut
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.material3.AlertDialog
@@ -95,6 +99,7 @@ import com.example.domain.model.AnnotationType
 import com.example.domain.model.NormalizedRect
 import com.example.domain.model.PdfAnnotation
 import com.example.presentation.components.AppHeader
+import com.example.presentation.components.SectionCard
 import com.example.presentation.security.SecureScreenEffect
 import com.example.presentation.viewmodel.ReaderTool
 import com.example.presentation.viewmodel.ReaderUiState
@@ -138,6 +143,8 @@ fun ReaderScreen(
     SecureScreenEffect(enabled = isSecureReader)
 
     var showMoreMenu by remember { mutableStateOf(false) }
+    var showZoomMenu by remember { mutableStateOf(false) }
+    var showEditSheet by remember { mutableStateOf(false) }
     var editingNote by remember { mutableStateOf<Pair<PdfAnnotation?, NormalizedRect?>?>(null) }
     var showColorPicker by remember { mutableStateOf(false) }
     var scale by remember(uiState.currentPage) { mutableFloatStateOf(1f) }
@@ -155,9 +162,64 @@ fun ReaderScreen(
         topBar = {
             AppHeader(
                 title = uiState.pdfFile?.title ?: stringResource(R.string.app_name),
+                subtitle = if (uiState.pageCount > 0) {
+                    stringResource(
+                        R.string.reader_page_indicator,
+                        uiState.currentPage + 1,
+                        uiState.pageCount
+                    )
+                } else null,
                 showBack = true,
                 onBackClick = onBack,
                 actions = {
+                    Box {
+                        IconButton(
+                            onClick = { showZoomMenu = true },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("reader_zoom_btn")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.ZoomIn,
+                                contentDescription = stringResource(R.string.reader_zoom_action)
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showZoomMenu,
+                            onDismissRequest = { showZoomMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.reader_zoom_in)) },
+                                leadingIcon = { Icon(Icons.Filled.ZoomIn, contentDescription = null) },
+                                onClick = {
+                                    showZoomMenu = false
+                                    scale = (scale + 0.5f).coerceIn(1f, 4f)
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.reader_zoom_out)) },
+                                leadingIcon = { Icon(Icons.Filled.ZoomOut, contentDescription = null) },
+                                onClick = {
+                                    showZoomMenu = false
+                                    scale = (scale - 0.5f).coerceIn(1f, 4f)
+                                    if (scale <= 1f) {
+                                        offsetX = 0f
+                                        offsetY = 0f
+                                    }
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.reader_zoom_reset)) },
+                                leadingIcon = { Icon(Icons.Filled.FitScreen, contentDescription = null) },
+                                onClick = {
+                                    showZoomMenu = false
+                                    scale = 1f
+                                    offsetX = 0f
+                                    offsetY = 0f
+                                }
+                            )
+                        }
+                    }
                     IconButton(
                         onClick = onToggleBookmark,
                         modifier = Modifier
@@ -195,7 +257,7 @@ fun ReaderScreen(
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.reader_share_pdf)) },
+                                text = { Text(stringResource(R.string.reader_export_share)) },
                                 leadingIcon = { Icon(Icons.Filled.Share, contentDescription = null) },
                                 onClick = {
                                     showMoreMenu = false
@@ -240,15 +302,15 @@ fun ReaderScreen(
                         label = { Text(stringResource(R.string.reader_tool_note), maxLines = 1) }
                     )
                     NavigationBarItem(
-                        selected = showColorPicker,
-                        onClick = { showColorPicker = !showColorPicker },
+                        selected = showEditSheet,
+                        onClick = { showEditSheet = true },
                         icon = { Icon(Icons.Filled.Edit, contentDescription = null) },
                         label = { Text(stringResource(R.string.reader_tool_edit), maxLines = 1) }
                     )
                     NavigationBarItem(
-                        selected = false,
-                        onClick = { showMoreMenu = true },
-                        icon = { Icon(Icons.Filled.MoreVert, contentDescription = null) },
+                        selected = showColorPicker,
+                        onClick = { showColorPicker = !showColorPicker },
+                        icon = { Icon(Icons.Filled.ColorLens, contentDescription = null) },
                         label = { Text(stringResource(R.string.reader_tool_more), maxLines = 1) }
                     )
                 }
@@ -556,6 +618,15 @@ fun ReaderScreen(
             uiState = uiState,
             onSwapLanguages = onSwapTranslationLanguages,
             onDismiss = onDismissTranslationSheet
+        )
+    }
+
+    if (showEditSheet) {
+        EditActionBottomSheet(
+            onDismiss = { showEditSheet = false },
+            onSaveNewCopy = onSaveNewCopy,
+            onSharePdf = onSharePdf,
+            onToggleColorPicker = { showColorPicker = !showColorPicker }
         )
     }
 
@@ -909,6 +980,132 @@ private fun TranslationBottomSheet(
                     Text(stringResource(R.string.common_close))
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditActionBottomSheet(
+    onDismiss: () -> Unit,
+    onSaveNewCopy: () -> Unit,
+    onSharePdf: () -> Unit,
+    onToggleColorPicker: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 12.dp)
+                .navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.reader_edit_sheet_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(bottom = 6.dp)
+            )
+
+            // Save as new copy
+            SectionCard(
+                onClick = {
+                    onDismiss()
+                    onSaveNewCopy()
+                }
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.SaveAs,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.reader_save_new_copy),
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Text(
+                            text = "Embed annotations into a new library PDF copy",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            // Export & Share
+            SectionCard(
+                onClick = {
+                    onDismiss()
+                    onSharePdf()
+                }
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Share,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.reader_export_share),
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Text(
+                            text = "Export and share via Android system share sheet",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            // Toggle annotation colors
+            SectionCard(
+                onClick = {
+                    onDismiss()
+                    onToggleColorPicker()
+                }
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.ColorLens,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.reader_tool_more),
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Text(
+                            text = "Select annotation color palette",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
         }
     }
 }

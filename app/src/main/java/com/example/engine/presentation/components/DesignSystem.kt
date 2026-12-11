@@ -67,6 +67,7 @@ import com.example.presentation.navigation.NavRoute
 @Composable
 fun AppHeader(
     title: String,
+    subtitle: String? = null,
     showBack: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
     onBackClick: () -> Unit = {},
@@ -112,17 +113,32 @@ fun AppHeader(
 
                 Spacer(modifier = Modifier.width(8.dp))
 
-                // Title: titleLarge, single line, ellipsis on overflow
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurface,
+                // Title & optional Subtitle
+                Column(
                     modifier = Modifier
                         .weight(1f)
-                        .testTag("app_header_title")
-                )
+                        .padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = title,
+                        style = if (subtitle != null) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.testTag("app_header_title")
+                    )
+                    if (subtitle != null) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("app_header_subtitle")
+                        )
+                    }
+                }
 
                 // Actions slot: 48 dp icon buttons aligned to the end
                 Row(

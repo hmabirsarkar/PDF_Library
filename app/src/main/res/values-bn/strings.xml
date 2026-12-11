@@ -71,6 +71,12 @@
     <string name="reader_action_bookmark">বুকমার্ক</string>
     <string name="reader_save_new_copy">নতুন কপি সংরক্ষণ</string>
     <string name="reader_share_pdf">পিডিএফ শেয়ার</string>
+    <string name="reader_export_share">এক্সপোর্ট ও শেয়ার</string>
+    <string name="reader_zoom_action">জুম</string>
+    <string name="reader_zoom_in">জুম বাড়ান</string>
+    <string name="reader_zoom_out">জুম কমান</string>
+    <string name="reader_zoom_reset">জুম রিসেট</string>
+    <string name="reader_edit_sheet_title">সম্পাদনা ও এক্সপোর্ট</string>
     <string name="reader_offline_unavailable">এই ফাইলটি অফলাইনে উপলব্ধ নয়।</string>
     <string name="reader_note_title">নোট যোগ করুন</string>
     <string name="reader_note_hint">এই পৃষ্ঠার জন্য নোট লিখুন…</string>
@@ -83,11 +89,21 @@
 
     <!-- Notes & Bookmarks -->
     <string name="notes_bookmarks_title">নোট ও বুকমার্ক</string>
-    <string name="notes_tab">নোট ও হাইলাইট</string>
+    <string name="highlights_tab">হাইলাইট</string>
+    <string name="notes_only_tab">নোট</string>
     <string name="bookmarks_tab">বুকমার্ক</string>
+    <string name="notes_tab">নোট ও হাইলাইট</string>
+    <string name="highlights_empty">এখনো কোনো হাইলাইট সংরক্ষিত নেই।</string>
+    <string name="notes_only_empty">এখনো কোনো নোট সংরক্ষিত নেই।</string>
     <string name="notes_empty">এখনো কোনো নোট বা হাইলাইট নেই।</string>
     <string name="bookmarks_empty">এখনো কোনো বুকমার্ক নেই।</string>
     <string name="page_number_label">পৃষ্ঠা %1$d</string>
+    <string name="filter_all_files">সব ফাইল</string>
+    <string name="search_notes_bookmarks_hint">নোট, হাইলাইট ও বুকমার্ক খুঁজুন…</string>
+    <string name="delete_annotation_confirm_title">টীকা মুছে ফেলবেন?</string>
+    <string name="delete_annotation_confirm_message">আপনি কি নিশ্চিতভাবে এই টীকাটি নথি থেকে মুছে ফেলতে চান?</string>
+    <string name="delete_bookmark_confirm_title">বুকমার্ক মুছে ফেলবেন?</string>
+    <string name="delete_bookmark_confirm_message">আপনি কি নিশ্চিতভাবে এই বুকমার্কটি মুছে ফেলতে চান?</string>
 
     <!-- Cloud -->
     <string name="cloud_title">ক্লাউড সেবা</string>
@@ -117,6 +133,16 @@
     <string name="tools_trash_desc">স্থায়ীভাবে মুছে যাওয়ার আগে ৩০ দিনের পুনরুদ্ধার</string>
     <string name="tools_translation_models">অফলাইন অনুবাদ মডেল</string>
     <string name="tools_translation_models_desc">ইংরেজি ↔ বাংলা অন-ডিভাইস ML Kit</string>
+    <string name="tools_model_english">ইংরেজি মডেল</string>
+    <string name="tools_model_bengali">বাংলা মডেল</string>
+    <string name="tools_model_status_ready">প্রস্তুত</string>
+    <string name="tools_model_status_not_downloaded">ডাউনলোড করা হয়নি</string>
+    <string name="tools_model_status_downloading">ডাউনলোড হচ্ছে…</string>
+    <string name="tools_model_download">ডাউনলোড</string>
+    <string name="tools_model_delete">মুছুন</string>
+    <string name="tools_model_size_approx">~৩০ MB</string>
+    <string name="tools_model_delete_confirm_title">অনুবাদ মডেল মুছে ফেলবেন?</string>
+    <string name="tools_model_delete_confirm_msg">আপনি কি নিশ্চিতভাবে এই অফলাইন অনুবাদ মডেলটি মুছে ফেলতে চান? পুনরায় ব্যবহারের জন্য ইন্টারনেট থেকে ডাউনলোড করতে হবে।</string>
     <string name="tools_download_bn_model">বাংলা মডেল ডাউনলোড</string>
     <string name="tools_model_ready">বাংলা মডেল অফলাইনে প্রস্তুত</string>
 

@@ -7,11 +7,13 @@ import com.example.data.local.dao.BookmarkDao
 import com.example.data.local.dao.FolderDao
 import com.example.data.local.dao.PdfFileDao
 import com.example.data.local.dao.SyncQueueDao
+import com.example.data.local.dao.TranslationCacheDao
 import com.example.data.local.entity.AnnotationEntity
 import com.example.data.local.entity.BookmarkEntity
 import com.example.data.local.entity.FolderEntity
 import com.example.data.local.entity.PdfFileEntity
 import com.example.data.local.entity.SyncQueueEntity
+import com.example.data.local.entity.TranslationCacheEntity
 
 /**
  * Room database holding PDF metadata, nested folders, annotations, bookmarks, and sync queue.
@@ -22,9 +24,10 @@ import com.example.data.local.entity.SyncQueueEntity
         FolderEntity::class,
         AnnotationEntity::class,
         BookmarkEntity::class,
-        SyncQueueEntity::class
+        SyncQueueEntity::class,
+        TranslationCacheEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class PdfLibraryDatabase : RoomDatabase() {
@@ -33,4 +36,5 @@ abstract class PdfLibraryDatabase : RoomDatabase() {
     abstract fun annotationDao(): AnnotationDao
     abstract fun bookmarkDao(): BookmarkDao
     abstract fun syncQueueDao(): SyncQueueDao
+    abstract fun translationCacheDao(): TranslationCacheDao
 }

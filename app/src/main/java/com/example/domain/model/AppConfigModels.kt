@@ -108,3 +108,12 @@ data class ExtractedTextBlock(
     val text: String,
     val rects: List<NormalizedRect>
 )
+
+/**
+ * Status of an offline ML Kit translation model on disk.
+ */
+enum class TranslationModelStatus {
+    NOT_DOWNLOADED,
+    DOWNLOADING,
+    READY
+}
