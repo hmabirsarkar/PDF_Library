@@ -88,7 +88,10 @@ data class AuthAccount(
     val displayName: String?,
     val photoUrl: String?,
     val isSignedIn: Boolean,
-    val hasDriveAccess: Boolean
+    val hasDriveAccess: Boolean,
+    val connectedSince: Long? = null,
+    val accountType: String? = null,
+    val lastSignInAt: Long? = null
 )
 
 /**

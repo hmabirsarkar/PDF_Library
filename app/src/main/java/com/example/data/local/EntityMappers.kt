@@ -1,10 +1,13 @@
 package com.example.data.local
 
+import com.example.data.local.entity.ActivityLogEntity
 import com.example.data.local.entity.AnnotationEntity
 import com.example.data.local.entity.BookmarkEntity
 import com.example.data.local.entity.FolderEntity
 import com.example.data.local.entity.PdfFileEntity
 import com.example.data.local.entity.SyncQueueEntity
+import com.example.domain.model.ActivityLogEntry
+import com.example.domain.model.ActivityLogType
 import com.example.domain.model.AnnotationType
 import com.example.domain.model.Bookmark
 import com.example.domain.model.Folder
@@ -149,14 +152,17 @@ fun Bookmark.toEntity(): BookmarkEntity = BookmarkEntity(
     createdAt = createdAt
 )
 
-fun SyncQueueEntity.toDomain(): SyncQueueItem = SyncQueueItem(
+fun SyncQueueEntity.toDomain(fileTitle: String? = null): SyncQueueItem = SyncQueueItem(
     id = id,
     fileId = fileId,
     operation = runCatching { SyncOperation.valueOf(operation) }.getOrDefault(SyncOperation.UPLOAD),
     status = runCatching { QueueStatus.valueOf(status) }.getOrDefault(QueueStatus.PENDING),
     retryCount = retryCount,
     nextRetryAt = nextRetryAt,
-    lastError = lastError
+    lastError = lastError,
+    reasonCode = reasonCode,
+    operationLabelKey = operationLabelKey,
+    fileTitle = fileTitle
 )
 
 fun SyncQueueItem.toEntity(): SyncQueueEntity = SyncQueueEntity(
@@ -166,5 +172,24 @@ fun SyncQueueItem.toEntity(): SyncQueueEntity = SyncQueueEntity(
     status = status.name,
     retryCount = retryCount,
     nextRetryAt = nextRetryAt,
-    lastError = lastError
+    lastError = lastError,
+    reasonCode = reasonCode,
+    operationLabelKey = operationLabelKey
+)
+
+fun ActivityLogEntity.toDomain(fileTitle: String? = null): ActivityLogEntry = ActivityLogEntry(
+    id = id,
+    type = runCatching { ActivityLogType.valueOf(type) }.getOrDefault(ActivityLogType.SYNC_FINISHED),
+    messageKey = messageKey,
+    fileId = fileId,
+    fileTitle = fileTitle,
+    createdAt = createdAt
+)
+
+fun ActivityLogEntry.toEntity(): ActivityLogEntity = ActivityLogEntity(
+    id = id,
+    type = type.name,
+    messageKey = messageKey,
+    fileId = fileId,
+    createdAt = createdAt
 )

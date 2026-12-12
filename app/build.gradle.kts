@@ -173,10 +173,11 @@ dependencies {
   implementation(libs.kotlinx.coroutines.play.services)
   implementation(libs.kotlinx.serialization.json)
 
-  // PDF Engine & Translation
+  // PDF Engine, Translation & Image Loading
   implementation(libs.pdfium.android)
   implementation(libs.pdfbox.android)
   implementation(libs.mlkit.translate)
+  implementation(libs.coil.compose)
 
   // Testing
   testImplementation(libs.androidx.compose.ui.test.junit4)

@@ -450,4 +450,98 @@
     <string name="lock_forgot_pin_google_msg_any">বায়োমেট্রিক আনলক বন্ধ থাকায়, পিন এবং সুরক্ষিত ফোল্ডার রিসেট করার আগে আপনার ড্রাইভের গুগল অ্যাকাউন্ট দিয়ে সাইন ইন করুন।</string>
     <string name="lock_forgot_pin_google_btn">গুগল দিয়ে সাইন ইন করুন</string>
     <string name="lock_forgot_pin_google_wrong_account">অনুগ্রহ করে %1$s দিয়ে সাইন ইন করুন (যে গুগল অ্যাকাউন্টটি ড্রাইভের মালিক)।</string>
+
+    <!-- Cloud & Account Rebuild Strings (Step 6) -->
+    <string name="cloud_account_details_title">অ্যাকাউন্ট</string>
+    <string name="cloud_switch_account">অ্যাকাউন্ট পরিবর্তন</string>
+    <string name="cloud_disconnect_drive">ড্রাইভ সংযোগ বিচ্ছিন্ন</string>
+    <string name="cloud_disconnect_action">সংযোগ বিচ্ছিন্ন করুন</string>
+    <string name="cloud_status_syncing">সিঙ্ক হচ্ছে</string>
+    <string name="cloud_status_up_to_date">সব ফাইল আপ টু ডেট</string>
+    <string name="cloud_status_waiting">অপেক্ষারত</string>
+    <string name="cloud_status_failed">সিঙ্ক ব্যর্থ (%1$dটি ফাইল)</string>
+    <string name="cloud_status_not_connected">সংযুক্ত নয়</string>
+    <string name="cloud_status_token_expired">লগইন মেয়াদোত্তীর্ণ</string>
+    <string name="cloud_syncing_progress">%1$d এর মধ্যে %2$dটি ফাইল</string>
+    <string name="cloud_syncing_desc">গুগল ড্রাইভের সাথে সিঙ্ক হচ্ছে…</string>
+    <string name="cloud_pending_files_count">%1$dটি ফাইল আপলোডের অপেক্ষায়</string>
+    <string name="cloud_waiting_offline">ইন্টারনেট সংযোগের অপেক্ষায়</string>
+    <string name="cloud_waiting_wifi_only">ওয়াই-ফাই সংযোগের অপেক্ষায়</string>
+    <string name="cloud_failed_desc">%1$dটি ফাইল সিঙ্ক হতে পারেনি</string>
+    <string name="cloud_token_expired_desc">গুগল লগইনের মেয়াদ শেষ হয়ে গেছে। পুনরায় সাইন-ইন করুন যাতে সিঙ্ক চলতে পারে। অপেক্ষারত ফাইলগুলো ফোনে সুরক্ষিত আছে।</string>
+    <string name="cloud_connect_desc">পিডিএফ ব্যাকআপ ও সিঙ্ক করতে গুগল ড্রাইভ সংযুক্ত করুন</string>
+    <string name="cloud_cancel_sync">বাতিল</string>
+    <string name="cloud_up_to_date_btn">আপ টু ডেট</string>
+    <string name="cloud_retry_failed_action">ব্যর্থ ফাইল পুনরায় চেষ্টা করুন</string>
+    <string name="cloud_sign_in_again">আবার সাইন-ইন করুন</string>
+    <string name="cloud_banner_token_expired">আপনার গুগল লগইনের মেয়াদ শেষ হয়ে গেছে। সিঙ্ক চালু রাখতে পুনরায় সাইন-ইন করুন।</string>
+    <string name="cloud_banner_quota_full">গুগল ড্রাইভ পূর্ণ হয়ে গেছে। সিঙ্ক চালিয়ে যেতে ড্রাইভে খালি জায়গা তৈরি করুন।</string>
+    <string name="cloud_banner_offline">আপনি অফলাইনে আছেন। ইন্টারনেট সংযোগ ফিরলে ফাইলগুলো সিঙ্ক হবে।</string>
+    <string name="cloud_sync_settings_title">সিঙ্ক সেটিংস</string>
+    <string name="cloud_auto_sync_caption">সংযুক্ত থাকলে প্রতি ১৫ মিনিট পরপর ব্যাকগ্রাউন্ডে স্বয়ংক্রিয়ভাবে সিঙ্ক হয়।</string>
+    <string name="cloud_wifi_only_caption">আপলোড ও ডাউনলোড শুধু ওয়াই-ফাই দিয়ে হবে। মোবাইল ডেটা খরচ হবে না।</string>
+    <string name="cloud_drive_storage_title">গুগল ড্রাইভ স্টোরেজ</string>
+    <string name="cloud_drive_quota_caption">এটি আপনার গুগল অ্যাকাউন্টের সকল অ্যাপের সম্মিলিত স্টোরেজ, শুধু পিডিএফ লাইব্রেরির নয়।</string>
+    <string name="cloud_drive_folder_metrics">পিডিএফ লাইব্রেরি ফোল্ডার: %1$dটি ফাইল, %2$s</string>
+    <string name="cloud_app_storage_title">অ্যাপ স্টোরেজ</string>
+    <string name="cloud_app_storage_tap_hint">বিস্তারিত দেখতে ট্যাপ করুন</string>
+    <string name="cloud_queue_title">সিঙ্ক কিউ</string>
+    <string name="cloud_queue_filter_all">সব</string>
+    <string name="cloud_queue_filter_pending">অপেক্ষারত</string>
+    <string name="cloud_queue_filter_failed">ব্যর্থ</string>
+    <string name="cloud_queue_filter_done">সম্পন্ন</string>
+    <string name="cloud_queue_empty_all">সিঙ্ক কিউতে কোনো ফাইল নেই</string>
+    <string name="cloud_queue_empty_pending">আপলোডের অপেক্ষায় কোনো ফাইল নেই</string>
+    <string name="cloud_queue_empty_failed">ব্যর্থ কোনো আপলোড নেই</string>
+    <string name="cloud_queue_empty_done">সম্পন্ন কোনো আইটেম নেই</string>
+    <string name="cloud_queue_more_items">+%1$dটি অতিরিক্ত ফাইল</string>
+    <string name="cloud_error_generic">সিঙ্ক ত্রুটি</string>
+    <string name="cloud_activity_title">কার্যকলাপ</string>
+    <string name="cloud_activity_view_all">সব দেখুন</string>
+    <string name="cloud_activity_empty">সাম্প্রতিক কোনো কার্যকলাপ নেই</string>
+    <string name="cloud_activity_empty_30_days">গত ৩০ দিনে কোনো কার্যকলাপ নেই</string>
+    <string name="cloud_sign_out">সাইন আউট</string>
+    <string name="cloud_dialog_sign_out_title">গুগল ড্রাইভ থেকে সাইন আউট করবেন?</string>
+    <string name="cloud_dialog_sign_out_message">গুগল ড্রাইভে থাকা ফাইলগুলো ড্রাইভে থাকবে। স্থানীয় অফলাইন কপি ও থাম্বনেইল এই ফোন থেকে সরানো হবে। অপেক্ষারত আপলোড হারাবে না: পুনরায় সাইন-ইন না করা পর্যন্ত সেগুলো পজ থাকবে। যে ফাইলগুলো কেবল এই ফোনে আছে (এখনও আপলোড হয়নি) সেগুলো এই ফোনেই থাকবে।</string>
+    <string name="cloud_dialog_disconnect_title">গুগল ড্রাইভ সংযোগ বিচ্ছিন্ন করবেন?</string>
+    <string name="cloud_dialog_disconnect_message">ড্রাইভের ফাইল ড্রাইভে থাকবে, স্থানীয় অফলাইন কপি ফোনেই থাকবে, এবং পুনরায় সংযোগ না করা পর্যন্ত সিঙ্ক বন্ধ থাকবে।</string>
+    <string name="cloud_dialog_mobile_data_title">মোবাইল ডেটা দিয়ে সিঙ্ক করবেন?</string>
+    <string name="cloud_dialog_mobile_data_message">শুধুমাত্র ওয়াই-ফাই দিয়ে সিঙ্ক চালু রয়েছে। এই একবারের জন্য মোবাইল ডেটা ব্যবহারের অনুমতি দিতে চান?</string>
+    <string name="cloud_allow_mobile_data_once">একবারের জন্য অনুমতি দিন</string>
+    <string name="cloud_connect_drive_banner_title">গুগল ড্রাইভ সংযুক্ত করুন</string>
+    <string name="cloud_connect_drive_banner_desc">আপনার পিডিএফগুলো ব্যাকআপ ও সিঙ্ক রাখতে গুগল ড্রাইভ সংযুক্ত করুন</string>
+    <string name="cancel">বাতিল</string>
+    <string name="not_available">উপলব্ধ নয়</string>
+
+    <!-- Account Details Screen -->
+    <string name="account_info_section_title">অ্যাকাউন্টের তথ্য</string>
+    <string name="account_email_label">ইমেইল</string>
+    <string name="account_type_label">অ্যাকাউন্টের ধরন</string>
+    <string name="account_connected_since_label">সংযুক্ত হওয়ার তারিখ</string>
+    <string name="account_last_signin_label">সর্বশেষ সাইন-ইন</string>
+    <string name="account_actions_title">অ্যাকাউন্ট পরিচালনা</string>
+
+    <!-- Activity Log Screen -->
+    <string name="activity_filter_all">সব</string>
+    <string name="activity_filter_sync">সিঙ্ক</string>
+    <string name="activity_filter_uploads">আপলোড</string>
+    <string name="activity_filter_deletions">মুছে ফেলা</string>
+    <string name="activity_filter_account">অ্যাকাউন্ট</string>
+    <string name="date_today">আজ</string>
+    <string name="date_yesterday">গতকাল</string>
+
+    <!-- Activity Log Item Messages -->
+    <string name="activity_log_sync_started">সিঙ্ক শুরু হয়েছে</string>
+    <string name="activity_log_sync_finished">সিঙ্ক সম্পন্ন হয়েছে</string>
+    <string name="activity_log_upload_success">\"%1$s\" আপলোড হয়েছে</string>
+    <string name="activity_log_upload_success_generic">ফাইল আপলোড হয়েছে</string>
+    <string name="activity_log_upload_failed">\"%1$s\" আপলোড ব্যর্থ হয়েছে</string>
+    <string name="activity_log_upload_failed_generic">আপলোড ব্যর্থ হয়েছে</string>
+    <string name="activity_log_deletion_from_drive">\"%1$s\" ড্রাইভ থেকে মুছে ফেলা হয়েছে</string>
+    <string name="activity_log_deletion_from_drive_generic">ড্রাইভ থেকে ফাইল মুছে ফেলা হয়েছে</string>
+    <string name="activity_log_sign_in">গুগল অ্যাকাউন্ট সংযুক্ত হয়েছে</string>
+    <string name="activity_log_sign_out">সাইন আউট করা হয়েছে</string>
+    <string name="activity_log_disconnect">গুগল ড্রাইভ সংযোগ বিচ্ছিন্ন করা হয়েছে</string>
+    <string name="activity_log_token_expired">সাইন-ইন মেয়াদোত্তীর্ণ</string>
+    <string name="activity_log_cache_cleared">অফলাইন ক্যাশ মুছে ফেলা হয়েছে</string>
 </resources>

@@ -30,5 +30,9 @@ data class SyncQueueEntity(
     @ColumnInfo(name = "next_retry_at")
     val nextRetryAt: Long,
     @ColumnInfo(name = "last_error")
-    val lastError: String?
+    val lastError: String?,
+    @ColumnInfo(name = "reason_code")
+    val reasonCode: String? = null,
+    @ColumnInfo(name = "operation_label_key")
+    val operationLabelKey: String? = null
 )

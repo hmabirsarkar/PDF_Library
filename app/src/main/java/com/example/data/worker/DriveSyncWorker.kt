@@ -8,6 +8,7 @@ import androidx.core.app.NotificationCompat
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
+import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.PdfLibraryApp
 import com.example.R
@@ -20,7 +21,7 @@ import dagger.assisted.AssistedInject
 
 /**
  * Background CoroutineWorker executing Google Drive synchronization and reporting
- * upload progress via a dataSync foreground notification.
+ * upload progress via a dataSync foreground notification with a Cancel action.
  */
 @HiltWorker
 class DriveSyncWorker @AssistedInject constructor(
@@ -31,16 +32,20 @@ class DriveSyncWorker @AssistedInject constructor(
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {
+        if (isStopped) return Result.failure()
         runCatching { setForeground(createForegroundInfo(null, 0)) }
 
         var lastProgressUpdate = 0L
         val syncResult = syncRepository.runFullSyncWithProgress { fileName, percent ->
+            if (isStopped) return@runFullSyncWithProgress
             val now = System.currentTimeMillis()
             if (now - lastProgressUpdate > 400L || percent == 100) {
                 lastProgressUpdate = now
                 runCatching { setForeground(createForegroundInfo(fileName, percent)) }
             }
         }
+
+        if (isStopped) return Result.failure()
 
         return when (syncResult) {
             is AppResult.Success -> {
@@ -77,6 +82,8 @@ class DriveSyncWorker @AssistedInject constructor(
         } else {
             title
         }
+        val cancelPendingIntent = WorkManager.getInstance(applicationContext).createCancelPendingIntent(id)
+
         return NotificationCompat.Builder(applicationContext, PdfLibraryApp.CHANNEL_SYNC)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
             .setContentTitle(title)
@@ -84,6 +91,11 @@ class DriveSyncWorker @AssistedInject constructor(
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setProgress(100, percent, fileName == null)
+            .addAction(
+                android.R.drawable.ic_menu_close_clear_cancel,
+                applicationContext.getString(android.R.string.cancel),
+                cancelPendingIntent
+            )
             .build()
     }
 

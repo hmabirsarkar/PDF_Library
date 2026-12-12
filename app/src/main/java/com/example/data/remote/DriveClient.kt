@@ -429,6 +429,33 @@ class DriveClient @Inject constructor(
         }
     }
 
+    suspend fun fetchDriveFolderMetrics(folderId: String): AppResult<Pair<Int, Long>> = withContext(Dispatchers.IO) {
+        val auth = when (val tokenRes = bearer()) {
+            is AppResult.Success -> tokenRes.data
+            is AppResult.Error -> return@withContext tokenRes
+        }
+        runCatching {
+            var fileCount = 0
+            var totalBytes = 0L
+            var pageToken: String? = null
+            do {
+                val query = "'$folderId' in parents and trashed = false and mimeType != '$FOLDER_MIME'"
+                val resp = driveApi.listFiles(authHeader = auth, query = query, pageToken = pageToken, pageSize = 200)
+                if (!resp.isSuccessful) {
+                    return@withContext AppResult.Error(httpFailure(resp.code(), resp.message()))
+                }
+                val body = resp.body()
+                val files = body?.files.orEmpty()
+                fileCount += files.size
+                totalBytes += files.sumOf { it.size?.toLongOrNull() ?: 0L }
+                pageToken = body?.nextPageToken
+            } while (!pageToken.isNullOrBlank())
+            AppResult.Success(fileCount to totalBytes)
+        }.getOrElse {
+            AppResult.Error(AppFailure.Network("Failed fetching Drive folder metrics", it))
+        }
+    }
+
     private fun sidecarFileName(driveFileId: String): String = "${driveFileId}_annotations.json"
 
     private fun httpFailure(code: Int, message: String): AppFailure {

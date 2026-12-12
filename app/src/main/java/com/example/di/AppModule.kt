@@ -52,7 +52,8 @@ object AppModule {
                 com.example.data.local.MIGRATION_1_2,
                 com.example.data.local.MIGRATION_2_3,
                 com.example.data.local.MIGRATION_3_4,
-                com.example.data.local.MIGRATION_4_5
+                com.example.data.local.MIGRATION_4_5,
+                com.example.data.local.MIGRATION_5_6
             )
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
@@ -75,6 +76,10 @@ object AppModule {
     @Provides
     fun provideTranslationCacheDao(db: PdfLibraryDatabase): com.example.data.local.dao.TranslationCacheDao =
         db.translationCacheDao()
+
+    @Provides
+    fun provideActivityLogDao(db: PdfLibraryDatabase): com.example.data.local.dao.ActivityLogDao =
+        db.activityLogDao()
 
     @Provides
     @Singleton

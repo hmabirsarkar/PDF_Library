@@ -449,4 +449,98 @@
     <string name="lock_forgot_pin_google_msg_any">Because Biometric unlock is off, sign in with the Google account that owns your Drive before resetting your PIN and Secure Folder.</string>
     <string name="lock_forgot_pin_google_btn">Sign in with Google</string>
     <string name="lock_forgot_pin_google_wrong_account">Please sign in with %1$s (the Google account that owns Drive).</string>
+
+    <!-- Cloud & Account Rebuild Strings (Step 6) -->
+    <string name="cloud_account_details_title">Account</string>
+    <string name="cloud_switch_account">Switch account</string>
+    <string name="cloud_disconnect_drive">Disconnect Drive</string>
+    <string name="cloud_disconnect_action">Disconnect</string>
+    <string name="cloud_status_syncing">Syncing</string>
+    <string name="cloud_status_up_to_date">Up to date</string>
+    <string name="cloud_status_waiting">Waiting</string>
+    <string name="cloud_status_failed">Sync Failed (%1$d items)</string>
+    <string name="cloud_status_not_connected">Not Connected</string>
+    <string name="cloud_status_token_expired">Sign-in Expired</string>
+    <string name="cloud_syncing_progress">%1$d of %2$d files</string>
+    <string name="cloud_syncing_desc">Syncing files with Google Drive…</string>
+    <string name="cloud_pending_files_count">%1$d files waiting to upload</string>
+    <string name="cloud_waiting_offline">Waiting for internet connection</string>
+    <string name="cloud_waiting_wifi_only">Waiting for Wi-Fi connection</string>
+    <string name="cloud_failed_desc">%1$d files failed to sync</string>
+    <string name="cloud_token_expired_desc">Your Google sign-in has expired. Sign in again so sync can continue. Pending files are kept safe on this phone.</string>
+    <string name="cloud_connect_desc">Connect Google Drive to back up and sync your PDFs</string>
+    <string name="cloud_cancel_sync">Cancel</string>
+    <string name="cloud_up_to_date_btn">Up to date</string>
+    <string name="cloud_retry_failed_action">Retry failed</string>
+    <string name="cloud_sign_in_again">Sign in again</string>
+    <string name="cloud_banner_token_expired">Your Google sign-in has expired. Tap to sign in again so your files continue syncing.</string>
+    <string name="cloud_banner_quota_full">Google Drive is full. Free up space in Drive to continue syncing.</string>
+    <string name="cloud_banner_offline">You are offline. Changes will sync when the connection returns.</string>
+    <string name="cloud_sync_settings_title">Sync Settings</string>
+    <string name="cloud_auto_sync_caption">Syncs in the background every 15 minutes when connected.</string>
+    <string name="cloud_wifi_only_caption">Uploads and downloads wait for Wi-Fi. Mobile data is not used.</string>
+    <string name="cloud_drive_storage_title">Google Drive Storage</string>
+    <string name="cloud_drive_quota_caption">This includes files from all Google apps in your account, not only PDF Library.</string>
+    <string name="cloud_drive_folder_metrics">PDF Library folder: %1$d files, %2$s</string>
+    <string name="cloud_app_storage_title">App Storage</string>
+    <string name="cloud_app_storage_tap_hint">Tap for local breakdown</string>
+    <string name="cloud_queue_title">Sync queue</string>
+    <string name="cloud_queue_filter_all">All</string>
+    <string name="cloud_queue_filter_pending">Pending</string>
+    <string name="cloud_queue_filter_failed">Failed</string>
+    <string name="cloud_queue_filter_done">Done</string>
+    <string name="cloud_queue_empty_all">No items in sync queue</string>
+    <string name="cloud_queue_empty_pending">No pending items waiting to sync</string>
+    <string name="cloud_queue_empty_failed">No failed uploads</string>
+    <string name="cloud_queue_empty_done">No completed items to show</string>
+    <string name="cloud_queue_more_items">+%1$d more items</string>
+    <string name="cloud_error_generic">Sync error</string>
+    <string name="cloud_activity_title">Activity</string>
+    <string name="cloud_activity_view_all">View all</string>
+    <string name="cloud_activity_empty">No recent activity</string>
+    <string name="cloud_activity_empty_30_days">No activity in the last 30 days</string>
+    <string name="cloud_sign_out">Sign out</string>
+    <string name="cloud_dialog_sign_out_title">Sign out from Google Drive?</string>
+    <string name="cloud_dialog_sign_out_message">Files on Google Drive stay on Drive. Local offline copies and thumbnails are removed from this phone. Pending uploads are NOT lost: they are paused and stay in the queue until you sign in again. Files that are only on this phone (not yet uploaded) stay on this phone.</string>
+    <string name="cloud_dialog_disconnect_title">Disconnect Google Drive?</string>
+    <string name="cloud_dialog_disconnect_message">Drive copies stay on Drive, local offline copies stay on the phone, and sync stops until you reconnect.</string>
+    <string name="cloud_dialog_mobile_data_title">Sync over mobile data?</string>
+    <string name="cloud_dialog_mobile_data_message">Wi-Fi only sync is enabled. Do you want to allow mobile data once for this sync?</string>
+    <string name="cloud_allow_mobile_data_once">Allow mobile data once</string>
+    <string name="cloud_connect_drive_banner_title">Connect Google Drive</string>
+    <string name="cloud_connect_drive_banner_desc">Connect your Google Drive to back up and sync your PDFs</string>
+    <string name="cancel">Cancel</string>
+    <string name="not_available">Not available</string>
+
+    <!-- Account Details Screen -->
+    <string name="account_info_section_title">Account Information</string>
+    <string name="account_email_label">Email</string>
+    <string name="account_type_label">Account Type</string>
+    <string name="account_connected_since_label">Connected Since</string>
+    <string name="account_last_signin_label">Last Sign-in</string>
+    <string name="account_actions_title">Account Actions</string>
+
+    <!-- Activity Log Screen -->
+    <string name="activity_filter_all">All</string>
+    <string name="activity_filter_sync">Sync</string>
+    <string name="activity_filter_uploads">Uploads</string>
+    <string name="activity_filter_deletions">Deletions</string>
+    <string name="activity_filter_account">Account</string>
+    <string name="date_today">Today</string>
+    <string name="date_yesterday">Yesterday</string>
+
+    <!-- Activity Log Item Messages -->
+    <string name="activity_log_sync_started">Sync started</string>
+    <string name="activity_log_sync_finished">Sync finished</string>
+    <string name="activity_log_upload_success">Uploaded \"%1$s\"</string>
+    <string name="activity_log_upload_success_generic">File uploaded</string>
+    <string name="activity_log_upload_failed">Failed to upload \"%1$s\"</string>
+    <string name="activity_log_upload_failed_generic">Upload failed</string>
+    <string name="activity_log_deletion_from_drive">\"%1$s\" deleted from Drive</string>
+    <string name="activity_log_deletion_from_drive_generic">File removed from Drive</string>
+    <string name="activity_log_sign_in">Google account connected</string>
+    <string name="activity_log_sign_out">Signed out</string>
+    <string name="activity_log_disconnect">Google Drive disconnected</string>
+    <string name="activity_log_token_expired">Sign-in expired</string>
+    <string name="activity_log_cache_cleared">Offline cache cleared</string>
 </resources>

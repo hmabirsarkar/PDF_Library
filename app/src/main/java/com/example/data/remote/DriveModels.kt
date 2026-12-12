@@ -23,7 +23,15 @@ data class DriveFileListDto(
 )
 
 @JsonClass(generateAdapter = true)
+data class DriveUserDto(
+    @Json(name = "displayName") val displayName: String? = null,
+    @Json(name = "emailAddress") val emailAddress: String? = null,
+    @Json(name = "photoLink") val photoLink: String? = null
+)
+
+@JsonClass(generateAdapter = true)
 data class DriveAboutDto(
+    @Json(name = "user") val user: DriveUserDto? = null,
     @Json(name = "storageQuota") val storageQuota: DriveStorageQuotaDto? = null
 )
 

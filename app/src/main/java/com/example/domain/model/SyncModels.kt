@@ -21,6 +21,40 @@ enum class QueueStatus {
 }
 
 /**
+ * Sync queue filter tabs for Cloud screen.
+ */
+enum class SyncQueueFilter {
+    ALL,
+    PENDING,
+    FAILED,
+    DONE
+}
+
+/**
+ * High-level Cloud sync status displayed in the prominent Sync status card.
+ */
+sealed interface CloudSyncStatus {
+    data class Syncing(
+        val completedCount: Int,
+        val totalCount: Int,
+        val currentFileName: String? = null
+    ) : CloudSyncStatus
+
+    data class UpToDate(val lastSyncedAt: Long?) : CloudSyncStatus
+
+    data class Waiting(
+        val isOffline: Boolean,
+        val isWifiOnlyRestricted: Boolean
+    ) : CloudSyncStatus
+
+    data class Failed(val failedCount: Int) : CloudSyncStatus
+
+    data object NotConnected : CloudSyncStatus
+
+    data object TokenExpired : CloudSyncStatus
+}
+
+/**
  * Domain model representing a queued synchronization task.
  */
 data class SyncQueueItem(
@@ -30,5 +64,8 @@ data class SyncQueueItem(
     val status: QueueStatus,
     val retryCount: Int,
     val nextRetryAt: Long,
-    val lastError: String?
+    val lastError: String?,
+    val reasonCode: String? = null,
+    val operationLabelKey: String? = null,
+    val fileTitle: String? = null
 )

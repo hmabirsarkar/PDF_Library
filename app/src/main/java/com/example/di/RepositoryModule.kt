@@ -60,4 +60,10 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindSecurityRepository(impl: SecurityRepositoryImpl): SecurityRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindActivityLogRepository(
+        impl: com.example.data.repository.ActivityLogRepositoryImpl
+    ): com.example.domain.repository.ActivityLogRepository
 }

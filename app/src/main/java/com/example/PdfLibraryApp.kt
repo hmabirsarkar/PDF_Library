@@ -41,6 +41,7 @@ class PdfLibraryApp : Application(), Configuration.Provider {
         createNotificationChannels()
         networkSyncMonitor.startMonitoring()
         TrashCleanupWorker.schedule(workManager)
+        com.example.data.worker.ActivityLogPruneWorker.schedule(workManager)
     }
 
     private fun createNotificationChannels() {

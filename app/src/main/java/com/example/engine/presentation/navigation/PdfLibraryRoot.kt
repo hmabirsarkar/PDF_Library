@@ -71,6 +71,8 @@ import com.example.domain.model.UpdateState
 import com.example.presentation.components.AppBottomNavDestinations
 import com.example.presentation.components.AppBottomNavigationBar
 import com.example.presentation.components.DuplicatePdfDialog
+import com.example.presentation.screens.AccountDetailsScreen
+import com.example.presentation.screens.ActivityLogScreen
 import com.example.presentation.screens.CloudScreen
 import com.example.presentation.screens.ForceUpdateDialog
 import com.example.presentation.screens.HomeScreen
@@ -456,8 +458,10 @@ fun PdfLibraryRoot(
 
                         LaunchedEffect(Unit) {
                             vm.events.collect { ev ->
-                                if (ev is CloudEvent.ShowMessage) {
-                                    snackbarHostState.showSnackbar(ev.message)
+                                when (ev) {
+                                    is CloudEvent.ShowMessage -> snackbarHostState.showSnackbar(ev.message)
+                                    is CloudEvent.OpenAccountDetails -> navController.navigate(NavRoute.AccountDetails)
+                                    is CloudEvent.OpenActivityLog -> navController.navigate(NavRoute.ActivityLog)
                                 }
                             }
                         }
@@ -467,13 +471,55 @@ fun PdfLibraryRoot(
                             onConnectDrive = {
                                 if (activity != null) mainViewModel.startGoogleSignIn(activity)
                             },
-                            onSignOut = mainViewModel::signOut,
+                            onSwitchAccount = {
+                                if (activity != null) mainViewModel.startGoogleSignIn(activity)
+                            },
+                            onDisconnectDrive = vm::confirmDisconnectDrive,
+                            onSignOut = vm::confirmSignOut,
                             onSetAutoSync = vm::setAutoSync,
                             onSetWifiOnly = vm::setWifiOnly,
-                            onSyncNow = vm::syncNow,
+                            onPrimaryStatusAction = vm::onPrimaryStatusAction,
+                            onSelectQueueFilter = vm::selectQueueFilter,
                             onRetryItem = vm::retryItem,
                             onRetryAllFailed = vm::retryAllFailed,
+                            onQueueItemClick = vm::onQueueItemClicked,
+                            onOpenAccountDetails = { navController.navigate(NavRoute.AccountDetails) },
+                            onOpenActivityLog = { navController.navigate(NavRoute.ActivityLog) },
+                            onOpenStorageDetails = { navigateToTopDestination(NavRoute.Settings) },
+                            onRefreshAll = vm::refreshAll,
+                            onRequestSignOut = vm::requestSignOut,
+                            onDismissSignOut = vm::dismissSignOutDialog,
+                            onRequestDisconnectDrive = vm::requestDisconnectDrive,
+                            onDismissDisconnectDrive = vm::dismissDisconnectDriveDialog,
+                            onAllowMobileDataOnce = vm::allowMobileDataOnceAndSync,
+                            onDismissAllowMobileData = vm::dismissAllowMobileDataDialog,
+                            onDismissFileDetails = vm::dismissFileDetails,
                             onBackToHome = { navigateToTopDestination(NavRoute.Home) }
+                        )
+                    }
+
+                    composable<NavRoute.AccountDetails> {
+                        val vm: CloudViewModel = hiltViewModel()
+                        val state by vm.uiState.collectAsStateWithLifecycle()
+                        AccountDetailsScreen(
+                            account = state.account,
+                            language = state.settings.language,
+                            onBack = { navController.popBackStack() },
+                            onSwitchAccount = {
+                                if (activity != null) mainViewModel.startGoogleSignIn(activity)
+                            },
+                            onDisconnectDrive = vm::confirmDisconnectDrive,
+                            onSignOut = vm::confirmSignOut
+                        )
+                    }
+
+                    composable<NavRoute.ActivityLog> {
+                        val vm: CloudViewModel = hiltViewModel()
+                        val state by vm.uiState.collectAsStateWithLifecycle()
+                        ActivityLogScreen(
+                            logs = state.recentActivityLogs,
+                            language = state.settings.language,
+                            onBack = { navController.popBackStack() }
                         )
                     }
 

@@ -306,3 +306,35 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
         )
     }
 }
+
+/**
+ * Room database migration from version 5 to 6.
+ * Creates the `activity_log` table for 30-day activity logs and adds `reason_code`
+ * and `operation_label_key` columns to `sync_queue`.
+ */
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `activity_log` (
+                `id` TEXT NOT NULL,
+                `type` TEXT NOT NULL,
+                `message_key` TEXT NOT NULL,
+                `file_id` TEXT,
+                `created_at` INTEGER NOT NULL,
+                PRIMARY KEY(`id`)
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_activity_log_created_at` ON `activity_log` (`created_at`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_activity_log_type` ON `activity_log` (`type`)")
+
+        val syncCols = getTableColumns(db, "sync_queue")
+        if ("reason_code" !in syncCols) {
+            db.execSQL("ALTER TABLE `sync_queue` ADD COLUMN `reason_code` TEXT DEFAULT NULL")
+        }
+        if ("operation_label_key" !in syncCols) {
+            db.execSQL("ALTER TABLE `sync_queue` ADD COLUMN `operation_label_key` TEXT DEFAULT NULL")
+        }
+    }
+}

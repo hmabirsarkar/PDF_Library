@@ -2,6 +2,7 @@ package com.example.presentation.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,50 +14,85 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddModerator
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.domain.model.DriveQuotaResult
+import com.example.domain.model.SyncQueueFilter
+import com.example.domain.model.SyncQueueItem
 import com.example.presentation.components.AppHeader
+import com.example.presentation.components.CloudAccountCard
+import com.example.presentation.components.CloudActivityLogPreviewCard
+import com.example.presentation.components.CloudAllowMobileDataDialog
+import com.example.presentation.components.CloudAppStorageCard
+import com.example.presentation.components.CloudDisconnectDriveDialog
+import com.example.presentation.components.CloudGoogleDriveStorageCard
+import com.example.presentation.components.CloudOfflineErrorBanner
+import com.example.presentation.components.CloudSignOutDialog
+import com.example.presentation.components.CloudSignOutSection
+import com.example.presentation.components.CloudSyncQueueSection
+import com.example.presentation.components.CloudSyncSettingsCard
+import com.example.presentation.components.CloudSyncStatusCard
+import com.example.presentation.components.PdfFileDetailsBottomSheet
 import com.example.presentation.components.SectionCard
-import com.example.presentation.components.formatFileSize
 import com.example.presentation.viewmodel.CloudUiState
-import com.example.ui.theme.SyncFailedRed
 
 /**
- * Cloud Services screen: Google Drive connection, Auto Sync & Wi-Fi only toggles,
- * Storage metrics (Local vs Drive), manual Sync Now, and Failed retry queue.
+ * Rebuilt Google Drive Cloud screen conforming to M3 SectionCard layout:
+ * - Offline / Error Banners
+ * - Account Card with Coil Avatar & Account Details trigger
+ * - Prominent Sync Status Card with dynamic status badges & actions
+ * - Sync Settings (15-min background sync & Wi-Fi only)
+ * - Dual Storage Cards (Google Drive vs App Local Breakdown)
+ * - 4-tab Sync Queue with retry reasons & pagination
+ * - 30-day Activity Log preview & View All action
+ * - Safe Sign Out & Disconnect Drive confirmations
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CloudScreen(
     uiState: CloudUiState,
     onConnectDrive: () -> Unit,
+    onSwitchAccount: () -> Unit,
+    onDisconnectDrive: () -> Unit,
     onSignOut: () -> Unit,
     onSetAutoSync: (Boolean) -> Unit,
     onSetWifiOnly: (Boolean) -> Unit,
-    onSyncNow: () -> Unit,
+    onPrimaryStatusAction: () -> Unit,
+    onSelectQueueFilter: (SyncQueueFilter) -> Unit,
     onRetryItem: (String) -> Unit,
     onRetryAllFailed: () -> Unit,
+    onQueueItemClick: (SyncQueueItem) -> Unit,
+    onOpenAccountDetails: () -> Unit,
+    onOpenActivityLog: () -> Unit,
+    onOpenStorageDetails: () -> Unit,
+    onRefreshAll: () -> Unit,
+    onRequestSignOut: () -> Unit,
+    onDismissSignOut: () -> Unit,
+    onRequestDisconnectDrive: () -> Unit,
+    onDismissDisconnectDrive: () -> Unit,
+    onAllowMobileDataOnce: () -> Unit,
+    onDismissAllowMobileData: () -> Unit,
+    onDismissFileDetails: () -> Unit,
     onBackToHome: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -67,7 +103,7 @@ fun CloudScreen(
     }
 
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.testTag("cloud_screen"),
         topBar = {
             AppHeader(
                 title = stringResource(R.string.cloud_title),
@@ -75,70 +111,75 @@ fun CloudScreen(
             )
         }
     ) { innerPadding ->
-        LazyColumn(
+        PullToRefreshBox(
+            isRefreshing = uiState.isRefreshing,
+            onRefresh = onRefreshAll,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(innerPadding)
         ) {
-            item {
-                SectionCard(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = if (uiState.account.isSignedIn) Icons.Filled.CloudDone else Icons.Filled.CloudOff,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = if (uiState.account.isSignedIn) {
-                                        stringResource(
-                                            R.string.cloud_connected_as,
-                                            uiState.account.email.orEmpty()
-                                        )
-                                    } else {
-                                        stringResource(R.string.cloud_not_connected)
-                                    },
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                            }
-                        }
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                // C. Offline / Error Banner (shown only when relevant)
+                item {
+                    CloudOfflineErrorBanner(
+                        isOffline = uiState.isOffline,
+                        isTokenExpired = uiState.isTokenExpired,
+                        isDriveQuotaFull = uiState.isDriveQuotaFull,
+                        onSignInAgain = onConnectDrive
+                    )
+                }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            if (uiState.account.isSignedIn && uiState.account.hasDriveAccess) {
-                                Button(
-                                    onClick = onSyncNow,
-                                    enabled = !uiState.isSyncing,
-                                    modifier = Modifier.testTag("cloud_sync_now_btn")
-                                ) {
-                                    if (uiState.isSyncing) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(16.dp),
-                                            strokeWidth = 2.dp,
-                                            color = MaterialTheme.colorScheme.onPrimary
+                // A. Account Card or Not Connected Banner Card
+                item {
+                    if (uiState.account.isSignedIn) {
+                        CloudAccountCard(
+                            account = uiState.account,
+                            language = uiState.settings.language,
+                            onOpenAccountDetails = onOpenAccountDetails,
+                            onSwitchAccount = onSwitchAccount,
+                            onDisconnectDrive = onRequestDisconnectDrive
+                        )
+                    } else {
+                        SectionCard(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                            modifier = Modifier.testTag("cloud_connect_promo_card")
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Filled.CloudDone,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(32.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = stringResource(R.string.cloud_connect_drive_banner_title),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold
                                         )
-                                    } else {
-                                        Icon(Icons.Filled.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Text(
+                                            text = stringResource(R.string.cloud_connect_drive_banner_desc),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(stringResource(R.string.cloud_start_sync))
                                 }
-                                OutlinedButton(onClick = onSignOut) {
-                                    Text(stringResource(R.string.cloud_disconnect))
-                                }
-                            } else {
                                 Button(
                                     onClick = onConnectDrive,
-                                    modifier = Modifier.testTag("cloud_connect_drive_btn")
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(46.dp)
+                                        .testTag("cloud_connect_drive_main_btn"),
+                                    shape = RoundedCornerShape(12.dp)
                                 ) {
                                     Text(stringResource(R.string.cloud_connect_drive))
                                 }
@@ -146,178 +187,122 @@ fun CloudScreen(
                         }
                     }
                 }
-            }
 
-            item {
-                SectionCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.cloud_auto_sync),
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                        Switch(
-                            checked = uiState.settings.autoSyncEnabled,
-                            onCheckedChange = onSetAutoSync
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.cloud_wifi_only),
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                        Switch(
-                            checked = uiState.settings.wifiOnlySync,
-                            onCheckedChange = onSetWifiOnly
-                        )
-                    }
-                }
-            }
-
-            uiState.storageStats?.let { stats ->
+                // B. Prominent Sync Status Card
                 item {
-                    SectionCard {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.cloud_storage_usage),
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(stringResource(R.string.cloud_local_storage))
-                                Text(
-                                    text = formatFileSize(stats.totalLocalBytes),
-                                    style = MaterialTheme.typography.titleSmall
-                                )
-                            }
-                            val cacheRatio = (stats.localCacheBytes.toFloat() /
-                                uiState.settings.cacheLimitBytes.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
-                            LinearProgressIndicator(
-                                progress = { cacheRatio },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(stringResource(R.string.cloud_drive_storage))
-                                Text(
-                                    text = formatFileSize(stats.driveUsageBytes),
-                                    style = MaterialTheme.typography.titleSmall
-                                )
+                    CloudSyncStatusCard(
+                        status = uiState.syncStatus,
+                        pendingCount = uiState.pendingCount,
+                        language = uiState.settings.language,
+                        onPrimaryAction = {
+                            if (uiState.account.isSignedIn) {
+                                onPrimaryStatusAction()
+                            } else {
+                                onConnectDrive()
                             }
                         }
-                    }
-                }
-            }
-
-            if (uiState.failedItems.isNotEmpty()) {
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.cloud_queue_failed),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = SyncFailedRed
-                        )
-                        FilledTonalButton(onClick = onRetryAllFailed) {
-                            Text(stringResource(R.string.cloud_retry_all))
-                        }
-                    }
-                }
-
-                items(uiState.failedItems, key = { it.id }) { item ->
-                    SectionCard(
-                        containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.ErrorOutline,
-                                contentDescription = null,
-                                tint = SyncFailedRed
-                            )
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(horizontal = 12.dp)
-                            ) {
-                                Text(
-                                    text = uiState.fileTitles[item.fileId] ?: item.operation.name,
-                                    style = MaterialTheme.typography.titleSmall
-                                )
-                                Text(
-                                    text = item.lastError ?: item.operation.name,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            FilledTonalButton(onClick = { onRetryItem(item.id) }) {
-                                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(stringResource(R.string.cloud_retry))
-                            }
-                        }
-                    }
-                }
-            }
-
-            item {
-                Text(
-                    text = stringResource(R.string.cloud_queue_pending),
-                    style = MaterialTheme.typography.titleMedium
-                )
-            }
-
-            if (uiState.pendingItems.isEmpty()) {
-                item {
-                    Text(
-                        text = stringResource(R.string.cloud_queue_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            } else {
-                items(uiState.pendingItems, key = { it.id }) { item ->
-                    SectionCard {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Filled.Sync, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Column(modifier = Modifier.padding(start = 12.dp)) {
-                                Text(
-                                    text = uiState.fileTitles[item.fileId] ?: item.fileId,
-                                    style = MaterialTheme.typography.titleSmall
-                                )
-                                Text(
-                                    text = "${item.operation.name} • ${item.status.name}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
+
+                // D. Sync Settings Card
+                item {
+                    CloudSyncSettingsCard(
+                        autoSyncEnabled = uiState.settings.autoSyncEnabled,
+                        wifiOnlySync = uiState.settings.wifiOnlySync,
+                        onSetAutoSync = onSetAutoSync,
+                        onSetWifiOnly = onSetWifiOnly
+                    )
+                }
+
+                // E. Google Drive Storage Card
+                item {
+                    val quota = uiState.driveQuota
+                    val (used, limit) = when (quota) {
+                        is DriveQuotaResult.Loaded -> quota.usedBytes to quota.limitBytes
+                        else -> 0L to null
+                    }
+                    CloudGoogleDriveStorageCard(
+                        isSignedIn = uiState.account.isSignedIn && uiState.account.hasDriveAccess,
+                        usedBytes = used,
+                        limitBytes = limit,
+                        folderFileCount = uiState.driveFolderFileCount,
+                        folderSizeBytes = uiState.driveFolderSizeBytes
+                    )
+                }
+
+                // F. App Local Storage Card
+                item {
+                    CloudAppStorageCard(
+                        totalLocalBytes = uiState.appStorageTotalLocalBytes,
+                        cacheLimitBytes = uiState.settings.cacheLimitBytes,
+                        onOpenStorageDetails = onOpenStorageDetails
+                    )
+                }
+
+                // G. Sync Queue Section
+                item {
+                    CloudSyncQueueSection(
+                        items = uiState.filteredQueueItems,
+                        selectedFilter = uiState.selectedQueueFilter,
+                        onSelectFilter = onSelectQueueFilter,
+                        onRetryItem = onRetryItem,
+                        onRetryAllFailed = onRetryAllFailed,
+                        onItemClick = onQueueItemClick
+                    )
+                }
+
+                // H. Activity Log Preview
+                item {
+                    CloudActivityLogPreviewCard(
+                        recentLogs = uiState.recentActivityLogs,
+                        language = uiState.settings.language,
+                        onViewAll = onOpenActivityLog
+                    )
+                }
+
+                // I. Sign Out Section (only if signed in)
+                if (uiState.account.isSignedIn) {
+                    item {
+                        CloudSignOutSection(onSignOutClick = onRequestSignOut)
                     }
                 }
             }
         }
+    }
+
+    // Dialogs
+    if (uiState.showSignOutDialog) {
+        CloudSignOutDialog(
+            onConfirm = onSignOut,
+            onDismiss = onDismissSignOut
+        )
+    }
+
+    if (uiState.showDisconnectDriveDialog) {
+        CloudDisconnectDriveDialog(
+            onConfirm = onDisconnectDrive,
+            onDismiss = onDismissDisconnectDrive
+        )
+    }
+
+    if (uiState.showAllowMobileDataDialog) {
+        CloudAllowMobileDataDialog(
+            onConfirm = onAllowMobileDataOnce,
+            onDismiss = onDismissAllowMobileData
+        )
+    }
+
+    // File Details Bottom Sheet
+    uiState.selectedFileForDetails?.let { file ->
+        PdfFileDetailsBottomSheet(
+            file = file,
+            onDismiss = onDismissFileDetails,
+            onRenameClick = { onDismissFileDetails() },
+            onToggleFavorite = { onDismissFileDetails() },
+            onSetKeepOffline = { _, _ -> onDismissFileDetails() },
+            onMoveClick = { onDismissFileDetails() },
+            onShareClick = { onDismissFileDetails() },
+            onDeleteClick = { onDismissFileDetails() }
+        )
     }
 }

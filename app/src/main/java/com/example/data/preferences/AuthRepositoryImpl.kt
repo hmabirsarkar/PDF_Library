@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.example.domain.model.AppFailure
 import com.example.domain.model.AppResult
@@ -35,7 +36,10 @@ class AuthRepositoryImpl @Inject constructor(
             displayName = prefs[KEY_NAME],
             photoUrl = prefs[KEY_PHOTO],
             isSignedIn = signedIn,
-            hasDriveAccess = signedIn && hasToken
+            hasDriveAccess = signedIn && hasToken,
+            connectedSince = prefs[KEY_CONNECTED_SINCE],
+            accountType = prefs[KEY_ACCOUNT_TYPE],
+            lastSignInAt = prefs[KEY_LAST_SIGNIN_AT]
         )
     }
 
@@ -43,12 +47,15 @@ class AuthRepositoryImpl @Inject constructor(
         email: String,
         displayName: String?,
         photoUrl: String?,
-        accessToken: String?
+        accessToken: String?,
+        connectedSince: Long?,
+        accountType: String?
     ): AppResult<AuthAccount> {
         return runCatching {
             val encryptedToken = accessToken?.takeIf { it.isNotBlank() }?.let {
                 encryptionHelper.encryptString(it)
             }
+            val now = System.currentTimeMillis()
             dataStore.edit { prefs ->
                 prefs[KEY_EMAIL] = email
                 prefs[KEY_DRIVE_OWNER_EMAIL] = email
@@ -56,6 +63,24 @@ class AuthRepositoryImpl @Inject constructor(
                 if (photoUrl != null) prefs[KEY_PHOTO] = photoUrl else prefs.remove(KEY_PHOTO)
                 prefs[KEY_SIGNED_IN] = true
                 if (encryptedToken != null) prefs[KEY_ENC_TOKEN] = encryptedToken
+
+                val existingConnectedSince = prefs[KEY_CONNECTED_SINCE]
+                if (existingConnectedSince == null || existingConnectedSince <= 0L) {
+                    prefs[KEY_CONNECTED_SINCE] = connectedSince ?: now
+                }
+                if (accountType != null) {
+                    prefs[KEY_ACCOUNT_TYPE] = accountType
+                } else if (!prefs.contains(KEY_ACCOUNT_TYPE)) {
+                    val inferredType = if (email.endsWith("@gmail.com", ignoreCase = true) ||
+                        email.endsWith("@googlemail.com", ignoreCase = true)
+                    ) {
+                        "Personal Gmail"
+                    } else {
+                        "Google Workspace"
+                    }
+                    prefs[KEY_ACCOUNT_TYPE] = inferredType
+                }
+                prefs[KEY_LAST_SIGNIN_AT] = now
             }
             observeAccount().first()
         }.fold(
@@ -73,10 +98,25 @@ class AuthRepositoryImpl @Inject constructor(
                 if (!currentEmail.isNullOrBlank()) {
                     prefs[KEY_DRIVE_OWNER_EMAIL] = currentEmail
                 }
+                if (!prefs.contains(KEY_CONNECTED_SINCE)) {
+                    prefs[KEY_CONNECTED_SINCE] = System.currentTimeMillis()
+                }
+                prefs[KEY_LAST_SIGNIN_AT] = System.currentTimeMillis()
             }
         }.fold(
             onSuccess = { AppResult.Success(Unit) },
             onFailure = { AppResult.Error(AppFailure.Auth("Failed to securely save OAuth token", it)) }
+        )
+    }
+
+    override suspend fun updateAccountType(accountType: String): AppResult<Unit> {
+        return runCatching {
+            dataStore.edit { prefs ->
+                prefs[KEY_ACCOUNT_TYPE] = accountType
+            }
+        }.fold(
+            onSuccess = { AppResult.Success(Unit) },
+            onFailure = { AppResult.Error(AppFailure.Auth("Failed to update account type", it)) }
         )
     }
 
@@ -98,6 +138,17 @@ class AuthRepositoryImpl @Inject constructor(
             ?: prefs[KEY_DRIVE_OWNER_EMAIL]?.takeIf { it.isNotBlank() }
     }
 
+    override suspend fun disconnectDrive(): AppResult<Unit> {
+        return runCatching {
+            dataStore.edit { prefs ->
+                prefs.remove(KEY_ENC_TOKEN)
+            }
+        }.fold(
+            onSuccess = { AppResult.Success(Unit) },
+            onFailure = { AppResult.Error(AppFailure.Auth("Failed to disconnect Drive", it)) }
+        )
+    }
+
     override suspend fun signOut(): AppResult<Unit> {
         return runCatching {
             dataStore.edit { prefs ->
@@ -106,6 +157,9 @@ class AuthRepositoryImpl @Inject constructor(
                 prefs.remove(KEY_PHOTO)
                 prefs.remove(KEY_SIGNED_IN)
                 prefs.remove(KEY_ENC_TOKEN)
+                prefs.remove(KEY_CONNECTED_SINCE)
+                prefs.remove(KEY_ACCOUNT_TYPE)
+                prefs.remove(KEY_LAST_SIGNIN_AT)
             }
         }.fold(
             onSuccess = { AppResult.Success(Unit) },
@@ -120,5 +174,8 @@ class AuthRepositoryImpl @Inject constructor(
         private val KEY_PHOTO = stringPreferencesKey("account_photo")
         private val KEY_SIGNED_IN = booleanPreferencesKey("account_signed_in")
         private val KEY_ENC_TOKEN = stringPreferencesKey("account_enc_token")
+        private val KEY_CONNECTED_SINCE = longPreferencesKey("account_connected_since")
+        private val KEY_ACCOUNT_TYPE = stringPreferencesKey("account_type")
+        private val KEY_LAST_SIGNIN_AT = longPreferencesKey("account_last_signin_at")
     }
 }

@@ -38,4 +38,10 @@ sealed interface NavRoute {
 
     @Serializable
     data object Lock : NavRoute
+
+    @Serializable
+    data object AccountDetails : NavRoute
+
+    @Serializable
+    data object ActivityLog : NavRoute
 }

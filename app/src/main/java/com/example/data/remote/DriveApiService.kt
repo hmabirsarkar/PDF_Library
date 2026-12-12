@@ -49,6 +49,6 @@ interface DriveApiService {
     @GET("drive/v3/about")
     suspend fun getAbout(
         @Header("Authorization") authHeader: String,
-        @Query("fields") fields: String = "storageQuota"
+        @Query("fields") fields: String = "user,storageQuota"
     ): Response<DriveAboutDto>
 }
