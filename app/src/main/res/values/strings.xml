@@ -107,7 +107,7 @@
     <string name="delete_bookmark_confirm_message">Are you sure you want to delete this bookmark?</string>
 
     <!-- Cloud -->
-    <string name="cloud_title">Cloud Services</string>
+    <string name="cloud_title">Cloud</string>
     <string name="cloud_connected_as">Connected as %1$s</string>
     <string name="cloud_not_connected">Not connected to Google Drive</string>
     <string name="cloud_connect_drive">Connect Google Drive</string>
@@ -509,6 +509,13 @@
     <string name="cloud_allow_mobile_data_once">Allow mobile data once</string>
     <string name="cloud_connect_drive_banner_title">Connect Google Drive</string>
     <string name="cloud_connect_drive_banner_desc">Connect your Google Drive to back up and sync your PDFs</string>
+    <string name="cloud_app_storage_label">App local &amp; cache: %1$s</string>
+    <string name="cloud_sync_settings_disabled_caption">Sign in to Google Drive to configure automatic sync.</string>
+    <string name="cloud_queue_item_details_title">Sync Item Details</string>
+    <string name="cloud_queue_item_operation">Operation</string>
+    <string name="cloud_queue_item_status">Status</string>
+    <string name="cloud_queue_item_retry_count">Retry Count</string>
+    <string name="cloud_queue_item_failure_reason">Failure Reason</string>
     <string name="cancel">Cancel</string>
     <string name="not_available">Not available</string>
 

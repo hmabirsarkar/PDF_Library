@@ -494,6 +494,7 @@ fun PdfLibraryRoot(
                             onAllowMobileDataOnce = vm::allowMobileDataOnceAndSync,
                             onDismissAllowMobileData = vm::dismissAllowMobileDataDialog,
                             onDismissFileDetails = vm::dismissFileDetails,
+                            onDismissQueueItemDetails = vm::dismissQueueItemDetails,
                             onBackToHome = { navigateToTopDestination(NavRoute.Home) }
                         )
                     }
@@ -504,6 +505,9 @@ fun PdfLibraryRoot(
                         AccountDetailsScreen(
                             account = state.account,
                             language = state.settings.language,
+                            driveQuota = state.driveQuota,
+                            folderFileCount = state.driveFolderFileCount,
+                            folderSizeBytes = state.driveFolderSizeBytes,
                             onBack = { navController.popBackStack() },
                             onSwitchAccount = {
                                 if (activity != null) mainViewModel.startGoogleSignIn(activity)

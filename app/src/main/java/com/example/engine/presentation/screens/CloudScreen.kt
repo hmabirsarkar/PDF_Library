@@ -54,6 +54,7 @@ import com.example.presentation.components.CloudSyncSettingsCard
 import com.example.presentation.components.CloudSyncStatusCard
 import com.example.presentation.components.PdfFileDetailsBottomSheet
 import com.example.presentation.components.SectionCard
+import com.example.presentation.components.SyncQueueItemDetailsBottomSheet
 import com.example.presentation.viewmodel.CloudUiState
 
 /**
@@ -93,6 +94,7 @@ fun CloudScreen(
     onAllowMobileDataOnce: () -> Unit,
     onDismissAllowMobileData: () -> Unit,
     onDismissFileDetails: () -> Unit,
+    onDismissQueueItemDetails: () -> Unit = {},
     onBackToHome: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -123,16 +125,6 @@ fun CloudScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // C. Offline / Error Banner (shown only when relevant)
-                item {
-                    CloudOfflineErrorBanner(
-                        isOffline = uiState.isOffline,
-                        isTokenExpired = uiState.isTokenExpired,
-                        isDriveQuotaFull = uiState.isDriveQuotaFull,
-                        onSignInAgain = onConnectDrive
-                    )
-                }
-
                 // A. Account Card or Not Connected Banner Card
                 item {
                     if (uiState.account.isSignedIn) {
@@ -188,6 +180,16 @@ fun CloudScreen(
                     }
                 }
 
+                // Offline / Error Banner (shown above Sync status only when offline, token expired, or quota full)
+                item {
+                    CloudOfflineErrorBanner(
+                        isOffline = uiState.isOffline,
+                        isTokenExpired = uiState.isTokenExpired,
+                        isDriveQuotaFull = uiState.isDriveQuotaFull,
+                        onSignInAgain = onConnectDrive
+                    )
+                }
+
                 // B. Prominent Sync Status Card
                 item {
                     CloudSyncStatusCard(
@@ -209,6 +211,7 @@ fun CloudScreen(
                     CloudSyncSettingsCard(
                         autoSyncEnabled = uiState.settings.autoSyncEnabled,
                         wifiOnlySync = uiState.settings.wifiOnlySync,
+                        isSignedIn = uiState.account.isSignedIn,
                         onSetAutoSync = onSetAutoSync,
                         onSetWifiOnly = onSetWifiOnly
                     )
@@ -244,6 +247,7 @@ fun CloudScreen(
                     CloudSyncQueueSection(
                         items = uiState.filteredQueueItems,
                         selectedFilter = uiState.selectedQueueFilter,
+                        isSignedIn = uiState.account.isSignedIn,
                         onSelectFilter = onSelectQueueFilter,
                         onRetryItem = onRetryItem,
                         onRetryAllFailed = onRetryAllFailed,
@@ -303,6 +307,18 @@ fun CloudScreen(
             onMoveClick = { onDismissFileDetails() },
             onShareClick = { onDismissFileDetails() },
             onDeleteClick = { onDismissFileDetails() }
+        )
+    }
+
+    // Sync Queue Item Details Bottom Sheet
+    uiState.selectedQueueItem?.let { queueItem ->
+        SyncQueueItemDetailsBottomSheet(
+            item = queueItem,
+            onDismiss = onDismissQueueItemDetails,
+            onRetry = {
+                onRetryItem(queueItem.id)
+                onDismissQueueItemDetails()
+            }
         )
     }
 }

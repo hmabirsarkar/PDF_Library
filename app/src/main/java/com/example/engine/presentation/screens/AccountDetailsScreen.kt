@@ -55,8 +55,10 @@ import coil.request.ImageRequest
 import com.example.R
 import com.example.domain.model.AppLanguage
 import com.example.domain.model.AuthAccount
+import com.example.domain.model.DriveQuotaResult
 import com.example.presentation.components.AppHeader
 import com.example.presentation.components.CloudDisconnectDriveDialog
+import com.example.presentation.components.CloudGoogleDriveStorageCard
 import com.example.presentation.components.CloudSignOutDialog
 import com.example.presentation.components.SectionCard
 import com.example.presentation.components.formatConnectedSince
@@ -68,6 +70,9 @@ import java.util.Locale
 fun AccountDetailsScreen(
     account: AuthAccount,
     language: AppLanguage,
+    driveQuota: DriveQuotaResult = DriveQuotaResult.NotConnected,
+    folderFileCount: Int = 0,
+    folderSizeBytes: Long = 0L,
     onBack: () -> Unit,
     onSwitchAccount: () -> Unit,
     onDisconnectDrive: () -> Unit,
@@ -206,6 +211,21 @@ fun AccountDetailsScreen(
                         }
                     }
                 }
+            }
+
+            // Google Drive Storage Breakdown Card
+            item {
+                val (used, limit) = when (driveQuota) {
+                    is DriveQuotaResult.Loaded -> driveQuota.usedBytes to driveQuota.limitBytes
+                    else -> 0L to null
+                }
+                CloudGoogleDriveStorageCard(
+                    isSignedIn = account.isSignedIn && account.hasDriveAccess,
+                    usedBytes = used,
+                    limitBytes = limit,
+                    folderFileCount = folderFileCount,
+                    folderSizeBytes = folderSizeBytes
+                )
             }
 
             // Management Actions Card

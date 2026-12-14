@@ -44,6 +44,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -603,6 +605,7 @@ fun CloudOfflineErrorBanner(
 fun CloudSyncSettingsCard(
     autoSyncEnabled: Boolean,
     wifiOnlySync: Boolean,
+    isSignedIn: Boolean = true,
     onSetAutoSync: (Boolean) -> Unit,
     onSetWifiOnly: (Boolean) -> Unit,
     modifier: Modifier = Modifier
@@ -617,6 +620,14 @@ fun CloudSyncSettingsCard(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
+
+            if (!isSignedIn) {
+                Text(
+                    text = stringResource(R.string.cloud_sync_settings_disabled_caption),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -638,6 +649,7 @@ fun CloudSyncSettingsCard(
                 Switch(
                     checked = autoSyncEnabled,
                     onCheckedChange = onSetAutoSync,
+                    enabled = isSignedIn,
                     modifier = Modifier.testTag("cloud_auto_sync_switch")
                 )
             }
@@ -664,6 +676,7 @@ fun CloudSyncSettingsCard(
                 Switch(
                     checked = wifiOnlySync,
                     onCheckedChange = onSetWifiOnly,
+                    enabled = isSignedIn,
                     modifier = Modifier.testTag("cloud_wifi_only_switch")
                 )
             }
@@ -825,6 +838,7 @@ fun CloudAppStorageCard(
 fun CloudSyncQueueSection(
     items: List<SyncQueueItem>,
     selectedFilter: SyncQueueFilter,
+    isSignedIn: Boolean = true,
     onSelectFilter: (SyncQueueFilter) -> Unit,
     onRetryItem: (String) -> Unit,
     onRetryAllFailed: () -> Unit,
@@ -1292,5 +1306,133 @@ fun formatActivityMessage(entry: ActivityLogEntry): String {
         ActivityLogType.DISCONNECT -> stringResource(R.string.activity_log_disconnect)
         ActivityLogType.TOKEN_EXPIRED -> stringResource(R.string.activity_log_token_expired)
         ActivityLogType.CACHE_CLEARED -> stringResource(R.string.activity_log_cache_cleared)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SyncQueueItemDetailsBottomSheet(
+    item: SyncQueueItem,
+    onDismiss: () -> Unit,
+    onRetry: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.cloud_queue_item_details_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+
+            Text(
+                text = item.fileTitle ?: item.fileId,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            HorizontalDivider()
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = stringResource(R.string.cloud_queue_item_operation),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = item.operation.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = stringResource(R.string.cloud_queue_item_status),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = item.status.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (item.status == com.example.domain.model.QueueStatus.FAILED) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
+                )
+            }
+
+            if (item.retryCount > 0) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = stringResource(R.string.cloud_queue_item_retry_count),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "${item.retryCount}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+
+            if (item.status == com.example.domain.model.QueueStatus.FAILED && !item.lastError.isNullOrBlank()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.cloud_queue_item_failure_reason),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = item.lastError,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Button(
+                    onClick = onRetry,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.cloud_retry))
+                }
+            }
+        }
     }
 }

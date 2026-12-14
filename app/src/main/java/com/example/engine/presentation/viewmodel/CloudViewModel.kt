@@ -61,7 +61,8 @@ data class CloudUiState(
     val showSignOutDialog: Boolean = false,
     val showDisconnectDriveDialog: Boolean = false,
     val showAllowMobileDataDialog: Boolean = false,
-    val selectedFileForDetails: PdfFile? = null
+    val selectedFileForDetails: PdfFile? = null,
+    val selectedQueueItem: SyncQueueItem? = null
 )
 
 sealed interface CloudEvent {
@@ -96,6 +97,7 @@ class CloudViewModel @Inject constructor(
     private val _showDisconnectDriveDialog = MutableStateFlow(false)
     private val _showAllowMobileDataDialog = MutableStateFlow(false)
     private val _selectedFileForDetails = MutableStateFlow<PdfFile?>(null)
+    private val _selectedQueueItem = MutableStateFlow<SyncQueueItem?>(null)
     private var temporaryAllowMobileData = false
 
     private val _events = MutableSharedFlow<CloudEvent>()
@@ -130,16 +132,20 @@ class CloudViewModel @Inject constructor(
         },
         combine(
             _isRefreshing.asStateFlow(),
-            _showSignOutDialog.asStateFlow(),
-            _showDisconnectDriveDialog.asStateFlow(),
-            _showAllowMobileDataDialog.asStateFlow(),
-            _selectedFileForDetails.asStateFlow()
-        ) { refreshing, signOutDlg, disconnectDlg, mobileDlg, fileDetails ->
-            Tuple5(refreshing, signOutDlg, disconnectDlg, mobileDlg, fileDetails)
+            combine(
+                _showSignOutDialog.asStateFlow(),
+                _showDisconnectDriveDialog.asStateFlow(),
+                _showAllowMobileDataDialog.asStateFlow()
+            ) { signOut, disconnect, mobile -> Triple(signOut, disconnect, mobile) },
+            _selectedFileForDetails.asStateFlow(),
+            _selectedQueueItem.asStateFlow()
+        ) { refreshing, dialogs, fileDetails, queueItem ->
+            val (signOutDlg, disconnectDlg, mobileDlg) = dialogs
+            Tuple6(refreshing, signOutDlg, disconnectDlg, mobileDlg, fileDetails, queueItem)
         }
     ) { (account, settings, allQueue, filteredQueue, isSyncing),
         (progress, logs, quota, folderMetrics, appStorageBytes),
-        (refreshing, signOutDlg, disconnectDlg, mobileDlg, fileDetails) ->
+        (refreshing, signOutDlg, disconnectDlg, mobileDlg, fileDetails, queueItem) ->
 
         val offline = !isNetworkAvailable()
         val wifiOnlyRestricted = settings.wifiOnlySync && !isWifiAvailable() && !temporaryAllowMobileData
@@ -183,7 +189,8 @@ class CloudViewModel @Inject constructor(
             showSignOutDialog = signOutDlg,
             showDisconnectDriveDialog = disconnectDlg,
             showAllowMobileDataDialog = mobileDlg,
-            selectedFileForDetails = fileDetails
+            selectedFileForDetails = fileDetails,
+            selectedQueueItem = queueItem
         )
     }.stateIn(
         scope = viewModelScope,
@@ -335,10 +342,11 @@ class CloudViewModel @Inject constructor(
     }
 
     fun onQueueItemClicked(item: SyncQueueItem) {
-        viewModelScope.launch {
-            val pdf = pdfRepository.getPdf(item.fileId)
-            _selectedFileForDetails.value = pdf
-        }
+        _selectedQueueItem.value = item
+    }
+
+    fun dismissQueueItemDetails() {
+        _selectedQueueItem.value = null
     }
 
     fun dismissFileDetails() {
@@ -394,5 +402,14 @@ class CloudViewModel @Inject constructor(
         val third: C,
         val fourth: D,
         val fifth: E
+    )
+
+    private data class Tuple6<A, B, C, D, E, F>(
+        val first: A,
+        val second: B,
+        val third: C,
+        val fourth: D,
+        val fifth: E,
+        val sixth: F
     )
 }

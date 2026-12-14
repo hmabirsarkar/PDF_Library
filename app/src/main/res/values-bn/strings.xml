@@ -106,7 +106,7 @@
     <string name="delete_bookmark_confirm_message">আপনি কি নিশ্চিতভাবে এই বুকমার্কটি মুছে ফেলতে চান?</string>
 
     <!-- Cloud -->
-    <string name="cloud_title">ক্লাউড সেবা</string>
+    <string name="cloud_title">ক্লাউড</string>
     <string name="cloud_connected_as">সংযুক্ত: %1$s</string>
     <string name="cloud_not_connected">গুগল ড্রাইভ সংযুক্ত নয়</string>
     <string name="cloud_connect_drive">গুগল ড্রাইভ সংযুক্ত করুন</string>
@@ -510,6 +510,13 @@
     <string name="cloud_allow_mobile_data_once">একবারের জন্য অনুমতি দিন</string>
     <string name="cloud_connect_drive_banner_title">গুগল ড্রাইভ সংযুক্ত করুন</string>
     <string name="cloud_connect_drive_banner_desc">আপনার পিডিএফগুলো ব্যাকআপ ও সিঙ্ক রাখতে গুগল ড্রাইভ সংযুক্ত করুন</string>
+    <string name="cloud_app_storage_label">ফোন স্টোরেজ ও ক্যাশ: %1$s</string>
+    <string name="cloud_sync_settings_disabled_caption">স্বয়ংক্রিয় সিঙ্ক কনফিগার করতে গুগল ড্রাইভে সাইন ইন করুন।</string>
+    <string name="cloud_queue_item_details_title">সিঙ্ক আইটেমের বিবরণ</string>
+    <string name="cloud_queue_item_operation">অপারেশন</string>
+    <string name="cloud_queue_item_status">অবস্থা</string>
+    <string name="cloud_queue_item_retry_count">পুনঃচেষ্টা সংখ্যা</string>
+    <string name="cloud_queue_item_failure_reason">ব্যর্থতার কারণ</string>
     <string name="cancel">বাতিল</string>
     <string name="not_available">উপলব্ধ নয়</string>
 
