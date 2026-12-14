@@ -586,6 +586,7 @@ fun PdfLibraryRoot(
                             onDisablePinWithVerification = vm::disablePinWithVerification,
                             onVerifyCurrentPin = vm::verifyCurrentPin,
                             onRefreshStorage = vm::refreshInfo,
+                            onSignOut = vm::confirmSignOut,
                             onCheckForUpdates = { mainViewModel.checkForUpdates(manual = true) }
                         )
                     }

@@ -8,17 +8,18 @@ import com.example.domain.model.AppLanguage
 import com.example.domain.model.AppResult
 import com.example.domain.model.AppSettings
 import com.example.domain.model.AutoLockTimeout
-import com.example.domain.model.DriveQuotaResult
+import com.example.domain.model.ActivityLogType
 import com.example.domain.model.StorageBreakdownResult
 import com.example.domain.model.ThemeMode
 import com.example.domain.model.TranslationModelStatus
+import com.example.domain.repository.ActivityLogRepository
+import com.example.domain.repository.AuthRepository
 import com.example.domain.repository.PdfRepository
 import com.example.domain.repository.SecurityRepository
 import com.example.domain.repository.SettingsRepository
 import com.example.domain.repository.TranslationRepository
 import com.example.domain.usecase.CacheLimitValidationResult
 import com.example.domain.usecase.CacheUnit
-import com.example.domain.usecase.GetDriveQuotaUseCase
 import com.example.domain.usecase.ManageLockUseCase
 import com.example.domain.usecase.StorageBreakdownUseCase
 import com.example.domain.usecase.ValidateCacheLimitUseCase
@@ -40,18 +41,24 @@ import javax.inject.Inject
 private data class StorageSettingsSlice(
     val isLoading: Boolean = true,
     val breakdown: StorageBreakdownResult? = null,
-    val driveQuota: DriveQuotaResult? = null,
     val pendingLowerCacheLimitBytes: Long? = null,
     val customCacheValidationError: String? = null
+)
+
+private data class Quad<A, B, C, D>(
+    val first: A,
+    val second: B,
+    val third: C,
+    val fourth: D
 )
 
 data class SettingsUiState(
     val settings: AppSettings = AppSettings(),
     val hasPinConfigured: Boolean = false,
     val secureFileCount: Int = 0,
+    val isSignedIn: Boolean = false,
     val isLoadingStorage: Boolean = true,
     val storageBreakdown: StorageBreakdownResult? = null,
-    val driveQuota: DriveQuotaResult? = null,
     val pendingLowerCacheLimitBytes: Long? = null,
     val customCacheValidationError: String? = null,
     val isBengaliModelReady: Boolean = false,
@@ -66,9 +73,9 @@ sealed interface SettingsEvent {
 }
 
 /**
- * ViewModel for Settings: theme, English/Bengali runtime locale, cache limit presets & custom input,
- * unified StorageBreakdownUseCase + Drive quota, Wi-Fi sync, independent Biometric & PIN lock settings,
- * Auto-Lock timeout, and ML Kit offline model download.
+ * ViewModel for Settings: appearance, language, notifications, independent Biometric & PIN lock,
+ * auto-lock timeout, phone-only storage breakdown & custom offline cache limit, Wi-Fi only sync,
+ * and Google Drive sign-out.
  */
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
@@ -78,8 +85,9 @@ class SettingsViewModel @Inject constructor(
     private val translationRepository: TranslationRepository,
     private val manageLockUseCase: ManageLockUseCase,
     private val storageBreakdownUseCase: StorageBreakdownUseCase,
-    private val getDriveQuotaUseCase: GetDriveQuotaUseCase,
-    private val validateCacheLimitUseCase: ValidateCacheLimitUseCase
+    private val validateCacheLimitUseCase: ValidateCacheLimitUseCase,
+    private val authRepository: AuthRepository,
+    private val activityLogRepository: ActivityLogRepository
 ) : ViewModel() {
 
     private val _storageState = MutableStateFlow(StorageSettingsSlice())
@@ -91,31 +99,31 @@ class SettingsViewModel @Inject constructor(
     val events: SharedFlow<SettingsEvent> = _events.asSharedFlow()
 
     val uiState: StateFlow<SettingsUiState> = combine(
-        settingsRepository.observeSettings(),
-        securityRepository.hasPinConfigured(),
-        pdfRepository.observeEncryptedPdfs().map { it.size },
+        combine(
+            settingsRepository.observeSettings(),
+            securityRepository.hasPinConfigured(),
+            pdfRepository.observeEncryptedPdfs().map { it.size },
+            authRepository.observeAccount().map { it.isSignedIn }
+        ) { settings, hasPin, secureCount, signedIn ->
+            Quad(settings, hasPin, secureCount, signedIn)
+        },
         _storageState,
-        _bengaliReady,
-        _downloadingModel,
-        _englishModelStatus,
-        _bengaliModelStatus
-    ) { values ->
-        val settings = values[0] as AppSettings
-        val hasPin = values[1] as Boolean
-        val secureCount = values[2] as Int
-        val storage = values[3] as StorageSettingsSlice
-        val bnReady = values[4] as Boolean
-        val downloading = values[5] as Boolean
-        val enStatus = values[6] as TranslationModelStatus
-        val bnStatus = values[7] as TranslationModelStatus
-
+        combine(
+            _bengaliReady,
+            _downloadingModel,
+            _englishModelStatus,
+            _bengaliModelStatus
+        ) { bnReady, downloading, enStatus, bnStatus ->
+            Quad(bnReady, downloading, enStatus, bnStatus)
+        }
+    ) { (settings, hasPin, secureCount, signedIn), storage, (bnReady, downloading, enStatus, bnStatus) ->
         SettingsUiState(
             settings = settings,
             hasPinConfigured = hasPin,
             secureFileCount = secureCount,
+            isSignedIn = signedIn,
             isLoadingStorage = storage.isLoading,
             storageBreakdown = storage.breakdown,
-            driveQuota = storage.driveQuota,
             pendingLowerCacheLimitBytes = storage.pendingLowerCacheLimitBytes,
             customCacheValidationError = storage.customCacheValidationError,
             isBengaliModelReady = bnReady,
@@ -137,12 +145,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             _storageState.update { it.copy(isLoading = true) }
             val breakdownDeferred = async { storageBreakdownUseCase() }
-            val quotaDeferred = async { getDriveQuotaUseCase() }
             val enModelDeferred = async { translationRepository.getModelStatus(AppLanguage.ENGLISH) }
             val bnModelDeferred = async { translationRepository.getModelStatus(AppLanguage.BENGALI) }
 
             val breakdown = breakdownDeferred.await()
-            val quota = quotaDeferred.await()
             enModelDeferred.await().onSuccess { _englishModelStatus.value = it }
             bnModelDeferred.await().onSuccess {
                 _bengaliModelStatus.value = it
@@ -152,10 +158,19 @@ class SettingsViewModel @Inject constructor(
             _storageState.update {
                 it.copy(
                     isLoading = false,
-                    breakdown = breakdown,
-                    driveQuota = quota
+                    breakdown = breakdown
                 )
             }
+        }
+    }
+
+    fun confirmSignOut() {
+        viewModelScope.launch {
+            activityLogRepository.logEvent(ActivityLogType.SIGN_OUT, "log_sign_out")
+            authRepository.signOut()
+            val isBn = uiState.value.settings.language == AppLanguage.BENGALI
+            val msg = if (isBn) "গুগল ড্রাইভ থেকে সাইন আউট করা হয়েছে" else "Signed out from Google Drive"
+            _events.emit(SettingsEvent.ShowMessage(msg))
         }
     }
 

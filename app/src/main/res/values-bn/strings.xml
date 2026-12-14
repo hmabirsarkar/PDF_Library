@@ -331,6 +331,8 @@
 
     <!-- About / Privacy / Terms / Help & Update Strings (Rule 11) -->
     <string name="settings_cache_apply">সংরক্ষণ</string>
+    <string name="settings_cache_save">সংরক্ষণ</string>
+    <string name="settings_sign_out_desc">এই ডিভাইস থেকে আপনার গুগল অ্যাকাউন্ট সাইন আউট করুন</string>
     <string name="about_email_btn">ইমেইল পাঠান</string>
     <string name="about_github_btn">গিটহাব</string>
     <string name="about_send_email_chooser">ইমেইল পাঠান</string>

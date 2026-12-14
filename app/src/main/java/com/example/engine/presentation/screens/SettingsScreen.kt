@@ -19,7 +19,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cached
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.HelpOutline
@@ -82,11 +82,11 @@ import com.example.BuildConfig
 import com.example.R
 import com.example.domain.model.AppLanguage
 import com.example.domain.model.AutoLockTimeout
-import com.example.domain.model.DriveQuotaResult
 import com.example.domain.model.StorageBreakdownResult
 import com.example.domain.model.ThemeMode
 import com.example.domain.usecase.CacheUnit
 import com.example.presentation.components.AppHeader
+import com.example.presentation.components.CloudSignOutDialog
 import com.example.presentation.components.ErrorState
 import com.example.presentation.components.SectionCard
 import com.example.presentation.components.formatFileSize
@@ -103,15 +103,16 @@ private const val MB_BYTES = 1024L * 1024L
 private const val GB_BYTES = 1024L * 1024L * 1024L
 
 /**
- * Rebuilt Settings screen with every section inside a uniform [SectionCard]:
- * 1. Appearance (System / Light / Dark)
- * 2. Language (English / বাংলা)
- * 3. Notifications (Sync notifications)
- * 4. App Lock (Biometric switch, PIN switch, Change PIN when on, Auto-lock delay, short explanation)
- * 5. Storage & Sync (Single-source breakdown, Drive about quota, custom 50 MB - 50 GB cache limit
- *    with MB/GB dropdown & no presets/slider, usage progress bar, Clear offline cache dialog, Wi-Fi only)
- * 6. About PDF Library (BuildConfig.VERSION_NAME)
- * 7. Privacy Policy, Terms of Service, Help & FAQ, Check for Updates
+ * Rebuilt Settings screen where every section is a uniform [SectionCard] in this exact order:
+ * 1. Appearance (System / Light / Dark chips)
+ * 2. Language (English / বাংলা chips)
+ * 3. Notifications (Sync notifications switch)
+ * 4. App Lock (Biometric unlock switch, PIN switch, Change PIN when on, Auto-lock time, explanation)
+ * 5. Storage & Sync (Phone storage breakdown only: total and 4 lines; offline cache: progress bar,
+ *    custom limit with MB/GB dropdown & Save, validation messages, Clear offline cache button; Wi-Fi only switch)
+ * 6. About PDF Library (version from BuildConfig)
+ * 7. Privacy Policy, Terms of Service, Help & FAQ, Check for Updates (each row in its own SectionCard with identical style)
+ * 8. Sign out (only when signed in, with confirmation dialog from Step 6)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -134,6 +135,7 @@ fun SettingsScreen(
     onDisablePinWithVerification: (currentPin: String, onResult: (Boolean) -> Unit) -> Unit,
     onVerifyCurrentPin: (currentPin: String, onResult: (Boolean) -> Unit) -> Unit,
     onRefreshStorage: () -> Unit,
+    onSignOut: () -> Unit = {},
     onCheckForUpdates: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -141,12 +143,12 @@ fun SettingsScreen(
     val canBiometric = remember(context) { BiometricHelper.canAuthenticate(context) }
 
     var showSetPinDialog by remember { mutableStateOf(false) }
-    var pendingEnableAppLockAfterPin by remember { mutableStateOf(false) }
     var showVerifyCurrentToDisablePin by remember { mutableStateOf(false) }
     var showVerifyCurrentToChangePin by remember { mutableStateOf(false) }
     var lastMethodWarningTarget by remember { mutableStateOf<LastMethodTarget?>(null) }
 
     var showClearCacheConfirmDialog by remember { mutableStateOf(false) }
+    var showSignOutDialog by remember { mutableStateOf(false) }
 
     var showAboutDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
@@ -160,7 +162,7 @@ fun SettingsScreen(
     val transparentListColors = ListItemDefaults.colors(containerColor = Color.Transparent)
 
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.testTag("settings_screen"),
         topBar = {
             AppHeader(
                 title = stringResource(R.string.settings_title),
@@ -177,7 +179,7 @@ fun SettingsScreen(
         ) {
             // 1. Appearance
             item {
-                SectionCard {
+                SectionCard(modifier = Modifier.testTag("settings_appearance_card")) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -236,7 +238,7 @@ fun SettingsScreen(
 
             // 2. Language
             item {
-                SectionCard {
+                SectionCard(modifier = Modifier.testTag("settings_language_card")) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -281,9 +283,9 @@ fun SettingsScreen(
                 }
             }
 
-            // 3. Notifications (own SectionCard)
+            // 3. Notifications
             item {
-                SectionCard {
+                SectionCard(modifier = Modifier.testTag("settings_notifications_card")) {
                     ListItem(
                         colors = transparentListColors,
                         headlineContent = {
@@ -313,12 +315,11 @@ fun SettingsScreen(
                 }
             }
 
-            // 4. App Lock (Biometric switch, PIN switch, Change PIN only when PIN is on, Auto-lock time, explanation)
+            // 4. App Lock (Biometric unlock switch, PIN switch, Change PIN when on, Auto-lock time, explanation)
             item {
                 val isPinActive = uiState.settings.pinEnabled && uiState.hasPinConfigured
-                val hasAnyMethod = uiState.settings.biometricEnabled || isPinActive
 
-                SectionCard {
+                SectionCard(modifier = Modifier.testTag("settings_app_lock_card")) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -336,31 +337,9 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                    // App Lock on launch switch
-                    ListItem(
-                        colors = transparentListColors,
-                        headlineContent = { Text(stringResource(R.string.settings_app_lock)) },
-                        trailingContent = {
-                            Switch(
-                                checked = uiState.settings.appLockEnabled,
-                                onCheckedChange = { enabled ->
-                                    if (enabled && !hasAnyMethod) {
-                                        pendingEnableAppLockAfterPin = true
-                                        showSetPinDialog = true
-                                    } else {
-                                        onSetAppLockEnabled(enabled)
-                                    }
-                                },
-                                modifier = Modifier.testTag("settings_app_lock_switch")
-                            )
-                        }
-                    )
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                    // Biometric Unlock switch
+                    // Biometric Unlock switch (independent)
                     ListItem(
                         colors = transparentListColors,
                         headlineContent = { Text(stringResource(R.string.settings_biometric_unlock)) },
@@ -398,7 +377,7 @@ fun SettingsScreen(
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-                    // PIN Lock switch
+                    // PIN switch (independent)
                     ListItem(
                         colors = transparentListColors,
                         headlineContent = { Text(stringResource(R.string.settings_pin_unlock)) },
@@ -417,7 +396,6 @@ fun SettingsScreen(
                                 checked = isPinActive,
                                 onCheckedChange = { enabled ->
                                     if (enabled) {
-                                        pendingEnableAppLockAfterPin = false
                                         showSetPinDialog = true
                                     } else if (onIsDisablingLastMethod(false, true)) {
                                         lastMethodWarningTarget = LastMethodTarget.PIN
@@ -430,7 +408,7 @@ fun SettingsScreen(
                         }
                     )
 
-                    // Change PIN (ONLY when PIN is on)
+                    // Change PIN (only when PIN is on)
                     if (isPinActive) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                         ListItem(
@@ -451,7 +429,7 @@ fun SettingsScreen(
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-                    // Auto-lock time
+                    // Auto-lock time: Immediately / 1 minute / 5 minutes
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -529,9 +507,8 @@ fun SettingsScreen(
                 val cacheLimitBytes = uiState.settings.cacheLimitBytes.coerceAtLeast(50L * MB_BYTES)
                 val cacheLimitLabel = formatCacheLimitLabel(cacheLimitBytes)
                 val breakdown = uiState.storageBreakdown
-                val driveQuota = uiState.driveQuota
 
-                SectionCard {
+                SectionCard(modifier = Modifier.testTag("settings_storage_sync_card")) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -546,6 +523,7 @@ fun SettingsScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
+                    // Phone storage breakdown (from StorageBreakdownUseCase only): total and four lines
                     when {
                         uiState.isLoadingStorage && breakdown == null -> {
                             Box(
@@ -623,44 +601,12 @@ fun SettingsScreen(
                                         label = stringResource(R.string.settings_storage_thumbnails),
                                         value = breakdown.thumbnailsFormatted
                                     )
-
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                    Spacer(modifier = Modifier.height(10.dp))
-
-                                    val driveValueText = when (driveQuota) {
-                                        null, DriveQuotaResult.NotConnected ->
-                                            stringResource(R.string.settings_storage_drive_not_connected)
-                                        is DriveQuotaResult.Loaded -> {
-                                            if (driveQuota.limitFormatted != null) {
-                                                stringResource(
-                                                    R.string.settings_storage_drive_used_of,
-                                                    driveQuota.usedFormatted,
-                                                    driveQuota.limitFormatted
-                                                )
-                                            } else {
-                                                stringResource(
-                                                    R.string.settings_storage_drive_used_only,
-                                                    driveQuota.usedFormatted
-                                                )
-                                            }
-                                        }
-                                        is DriveQuotaResult.Error ->
-                                            stringResource(R.string.settings_storage_drive_unavailable)
-                                    }
-
-                                    StorageStatRow(
-                                        icon = Icons.Filled.CloudDone,
-                                        label = stringResource(R.string.settings_storage_drive),
-                                        value = driveValueText,
-                                        valueTag = "settings_drive_usage_value"
-                                    )
                                 }
                             }
 
                             Spacer(modifier = Modifier.height(16.dp))
 
-                            // Offline cache limit label
+                            // Offline cache progress bar "X of Y used"
                             Text(
                                 text = stringResource(R.string.settings_cache_limit_formatted, cacheLimitLabel),
                                 style = MaterialTheme.typography.bodyMedium,
@@ -670,7 +616,6 @@ fun SettingsScreen(
 
                             Spacer(modifier = Modifier.height(8.dp))
 
-                            // Used cache progress bar and text ("120 MB of 500 MB used")
                             LinearProgressIndicator(
                                 progress = { cacheProgress },
                                 modifier = Modifier
@@ -698,7 +643,7 @@ fun SettingsScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // Rule 8: Custom numeric input (50 MB – 50 GB) + MB/GB dropdown. No presets, no slider.
+                    // Custom limit field with MB/GB dropdown and Save
                     val currentMb = cacheLimitBytes / MB_BYTES
                     val defaultUnit = if (currentMb >= 1024L && currentMb % 1024L == 0L) CacheUnit.GB else CacheUnit.MB
                     val defaultNumberText = if (defaultUnit == CacheUnit.GB) {
@@ -784,7 +729,7 @@ fun SettingsScreen(
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.testTag("settings_custom_cache_save_btn")
                         ) {
-                            Text(stringResource(R.string.settings_cache_apply))
+                            Text(stringResource(R.string.settings_cache_save))
                         }
                     }
 
@@ -800,6 +745,7 @@ fun SettingsScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
+                    // Clear offline cache button
                     val successBreakdown = breakdown as? StorageBreakdownResult.Success
                     val evictableBytes = successBreakdown?.evictableBytes ?: 0L
                     val totalCacheAndThumbBytes = if (successBreakdown != null) {
@@ -833,6 +779,7 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(10.dp))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
+                    // Wi-Fi only sync switch
                     ListItem(
                         colors = transparentListColors,
                         headlineContent = { Text(stringResource(R.string.settings_wifi_only)) },
@@ -857,9 +804,9 @@ fun SettingsScreen(
                 }
             }
 
-            // 6. About PDF Library (BuildConfig.VERSION_NAME as source)
+            // 6. About PDF Library (version from BuildConfig)
             item {
-                SectionCard {
+                SectionCard(modifier = Modifier.testTag("settings_about_card")) {
                     ListItem(
                         colors = transparentListColors,
                         headlineContent = {
@@ -888,9 +835,9 @@ fun SettingsScreen(
                 }
             }
 
-            // 7. Privacy Policy, Terms of Service, Help & FAQ, Check for Updates
+            // 7. Privacy Policy, Terms of Service, Help & FAQ, Check for Updates (each row in its own SectionCard)
             item {
-                SectionCard {
+                SectionCard(modifier = Modifier.testTag("settings_privacy_card")) {
                     ListItem(
                         colors = transparentListColors,
                         headlineContent = {
@@ -909,7 +856,11 @@ fun SettingsScreen(
                             .clickable { showPrivacyDialog = true }
                             .testTag("settings_privacy_row")
                     )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                }
+            }
+
+            item {
+                SectionCard(modifier = Modifier.testTag("settings_terms_card")) {
                     ListItem(
                         colors = transparentListColors,
                         headlineContent = {
@@ -928,7 +879,11 @@ fun SettingsScreen(
                             .clickable { showTermsDialog = true }
                             .testTag("settings_terms_row")
                     )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                }
+            }
+
+            item {
+                SectionCard(modifier = Modifier.testTag("settings_help_card")) {
                     ListItem(
                         colors = transparentListColors,
                         headlineContent = {
@@ -947,7 +902,11 @@ fun SettingsScreen(
                             .clickable { showHelpDialog = true }
                             .testTag("settings_help_row")
                     )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                }
+            }
+
+            item {
+                SectionCard(modifier = Modifier.testTag("settings_updates_card")) {
                     ListItem(
                         colors = transparentListColors,
                         headlineContent = {
@@ -973,6 +932,48 @@ fun SettingsScreen(
                             .clickable { onCheckForUpdates?.invoke() }
                             .testTag("settings_check_update_row")
                     )
+                }
+            }
+
+            // 8. Sign out (only when signed in, with confirmation dialog from Step 6)
+            if (uiState.isSignedIn) {
+                item {
+                    SectionCard(modifier = Modifier.testTag("settings_sign_out_card")) {
+                        ListItem(
+                            colors = transparentListColors,
+                            headlineContent = {
+                                Text(
+                                    text = stringResource(R.string.cloud_sign_out),
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            },
+                            supportingContent = {
+                                Text(
+                                    text = stringResource(R.string.settings_sign_out_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            },
+                            leadingContent = {
+                                Icon(
+                                    Icons.Filled.CloudOff,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            },
+                            trailingContent = {
+                                Icon(
+                                    Icons.Filled.ChevronRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            },
+                            modifier = Modifier
+                                .clickable { showSignOutDialog = true }
+                                .testTag("settings_sign_out_row")
+                        )
+                    }
                 }
             }
         }
@@ -1042,6 +1043,17 @@ fun SettingsScreen(
         )
     }
 
+    // Sign out confirmation dialog from Step 6
+    if (showSignOutDialog) {
+        CloudSignOutDialog(
+            onConfirm = {
+                showSignOutDialog = false
+                onSignOut()
+            },
+            onDismiss = { showSignOutDialog = false }
+        )
+    }
+
     // Last unlock method confirmation warning
     lastMethodWarningTarget?.let { target ->
         AlertDialog(
@@ -1089,7 +1101,6 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = {
                 showSetPinDialog = false
-                pendingEnableAppLockAfterPin = false
             },
             title = { Text(stringResource(R.string.pin_setup_title), fontWeight = FontWeight.Bold) },
             text = {
@@ -1142,10 +1153,9 @@ fun SettingsScreen(
                             newPin.length !in 4..6 -> errorMessage = lengthError
                             newPin != confirmPin -> errorMessage = mismatchError
                             else -> {
-                                onEnablePin(newPin, confirmPin, pendingEnableAppLockAfterPin) { ok, err ->
+                                onEnablePin(newPin, confirmPin, false) { ok, err ->
                                     if (ok) {
                                         showSetPinDialog = false
-                                        pendingEnableAppLockAfterPin = false
                                     } else {
                                         errorMessage = err
                                     }
@@ -1159,12 +1169,7 @@ fun SettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(
-                    onClick = {
-                        showSetPinDialog = false
-                        pendingEnableAppLockAfterPin = false
-                    }
-                ) {
+                TextButton(onClick = { showSetPinDialog = false }) {
                     Text(stringResource(R.string.common_cancel))
                 }
             }
@@ -1274,7 +1279,6 @@ fun SettingsScreen(
                         onVerifyCurrentPin(currentPin) { ok ->
                             if (ok) {
                                 showVerifyCurrentToChangePin = false
-                                pendingEnableAppLockAfterPin = false
                                 showSetPinDialog = true
                             } else {
                                 wrongPin = true

@@ -330,6 +330,8 @@
 
     <!-- About / Privacy / Terms / Help & Update Strings (Rule 11) -->
     <string name="settings_cache_apply">Apply</string>
+    <string name="settings_cache_save">Save</string>
+    <string name="settings_sign_out_desc">Sign out from your Google account on this device</string>
     <string name="about_email_btn">Email</string>
     <string name="about_github_btn">GitHub</string>
     <string name="about_send_email_chooser">Send Email</string>
