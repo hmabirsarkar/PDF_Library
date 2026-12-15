@@ -129,7 +129,21 @@ class PdfRepositoryImpl @Inject constructor(
             }
 
             val sizeBytes = tempImport.length()
+            if (sizeBytes <= 0L) {
+                runCatching { tempImport.delete() }
+                return@withContext AppResult.Error(
+                    AppFailure.PdfProcessing(context.getString(R.string.import_failed_corrupted_message))
+                )
+            }
+
             val pageCountRes = pdfiumEngine.getPageCount(tempImport)
+            if (pageCountRes is AppResult.Error && pageCountRes.failure !is AppFailure.PasswordRequired) {
+                runCatching { tempImport.delete() }
+                return@withContext AppResult.Error(
+                    AppFailure.PdfProcessing(context.getString(R.string.import_failed_corrupted_message))
+                )
+            }
+
             val hasPassword = pageCountRes is AppResult.Error &&
                 pageCountRes.failure is AppFailure.PasswordRequired
             val pageCount = pageCountRes.getOrNull() ?: 1

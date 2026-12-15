@@ -202,8 +202,10 @@ fun HomeScreen(
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         EmptyState(
                             icon = Icons.Filled.Search,
-                            title = stringResource(R.string.home_empty_title),
-                            message = stringResource(R.string.home_empty_subtitle)
+                            title = stringResource(R.string.empty_search_title),
+                            message = stringResource(R.string.empty_search_desc),
+                            actionLabel = stringResource(R.string.common_clear),
+                            onActionClick = { onSearchQueryChange("") }
                         )
                     }
                 } else {
@@ -303,13 +305,23 @@ fun HomeScreen(
                     )
                 }
 
-                if (uiState.recentFiles.isEmpty()) {
+                if (uiState.allActiveFiles.isEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         EmptyState(
                             icon = Icons.Filled.PictureAsPdf,
-                            title = stringResource(R.string.home_empty_title),
-                            message = stringResource(R.string.home_empty_subtitle),
-                            actionLabel = stringResource(R.string.home_local_import),
+                            title = stringResource(R.string.empty_no_pdfs_title),
+                            message = stringResource(R.string.empty_no_pdfs_desc),
+                            actionLabel = stringResource(R.string.empty_no_pdfs_action),
+                            onActionClick = onLocalImportClick
+                        )
+                    }
+                } else if (uiState.recentFiles.isEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        EmptyState(
+                            icon = Icons.Filled.PictureAsPdf,
+                            title = stringResource(R.string.empty_recent_title),
+                            message = stringResource(R.string.empty_recent_desc),
+                            actionLabel = stringResource(R.string.empty_no_pdfs_action),
                             onActionClick = onLocalImportClick
                         )
                     }

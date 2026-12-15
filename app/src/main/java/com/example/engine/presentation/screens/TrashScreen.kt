@@ -82,8 +82,10 @@ fun TrashScreen(
                 ) {
                     EmptyState(
                         icon = Icons.Filled.DeleteSweep,
-                        title = stringResource(R.string.trash_title),
-                        message = stringResource(R.string.trash_empty)
+                        title = stringResource(R.string.empty_trash_title),
+                        message = stringResource(R.string.empty_trash_desc),
+                        actionLabel = stringResource(R.string.empty_trash_action),
+                        onActionClick = onBack
                     )
                 }
             } else {

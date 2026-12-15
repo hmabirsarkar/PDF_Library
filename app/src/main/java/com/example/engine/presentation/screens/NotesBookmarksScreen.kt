@@ -231,8 +231,10 @@ fun NotesBookmarksScreen(
                         ) {
                             EmptyState(
                                 icon = Icons.Filled.BorderColor,
-                                title = stringResource(R.string.highlights_tab),
-                                message = stringResource(R.string.highlights_empty)
+                                title = stringResource(R.string.empty_highlights_title),
+                                message = stringResource(R.string.empty_highlights_desc),
+                                actionLabel = stringResource(R.string.empty_notes_action),
+                                onActionClick = onBack
                             )
                         }
                     } else {
@@ -294,8 +296,10 @@ fun NotesBookmarksScreen(
                         ) {
                             EmptyState(
                                 icon = Icons.Filled.EditNote,
-                                title = stringResource(R.string.notes_only_tab),
-                                message = stringResource(R.string.notes_only_empty)
+                                title = stringResource(R.string.empty_notes_title),
+                                message = stringResource(R.string.empty_notes_desc),
+                                actionLabel = stringResource(R.string.empty_notes_action),
+                                onActionClick = onBack
                             )
                         }
                     } else {
@@ -364,8 +368,10 @@ fun NotesBookmarksScreen(
                         ) {
                             EmptyState(
                                 icon = Icons.Filled.Bookmark,
-                                title = stringResource(R.string.bookmarks_tab),
-                                message = stringResource(R.string.bookmarks_empty)
+                                title = stringResource(R.string.empty_bookmarks_title),
+                                message = stringResource(R.string.empty_bookmarks_desc),
+                                actionLabel = stringResource(R.string.empty_notes_action),
+                                onActionClick = onBack
                             )
                         }
                     } else {

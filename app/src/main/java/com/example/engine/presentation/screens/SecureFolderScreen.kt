@@ -155,7 +155,7 @@ fun SecureFolderScreen(
                     EmptyState(
                         icon = Icons.Filled.Lock,
                         title = stringResource(R.string.secure_folder_title),
-                        message = stringResource(R.string.secure_folder_empty),
+                        message = stringResource(R.string.empty_secure_folder_desc),
                         actionLabel = stringResource(R.string.secure_folder_import),
                         onActionClick = onImportEncrypted
                     )

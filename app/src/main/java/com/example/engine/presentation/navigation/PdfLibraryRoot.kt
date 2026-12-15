@@ -98,6 +98,8 @@ import com.example.presentation.viewmodel.MainEvent
 import com.example.presentation.viewmodel.MainUiState
 import com.example.presentation.viewmodel.MainViewModel
 import com.example.presentation.viewmodel.NotesBookmarksViewModel
+import com.example.presentation.viewmodel.OnboardingEvent
+import com.example.presentation.viewmodel.OnboardingViewModel
 import com.example.presentation.viewmodel.ReaderEvent
 import com.example.presentation.viewmodel.ReaderViewModel
 import com.example.presentation.viewmodel.SecureFolderEvent
@@ -307,19 +309,45 @@ fun PdfLibraryRoot(
                                 }
                             ) {
                     composable<NavRoute.Onboarding> {
-                        OnboardingScreen(
-                            isSigningIn = mainUiState.isSigningIn,
-                            onGetStarted = {
-                                mainViewModel.completeOnboarding()
-                                navController.navigate(NavRoute.Home) {
-                                    popUpTo(NavRoute.Onboarding) { inclusive = true }
-                                }
-                            },
-                            onSignInClick = {
-                                if (activity != null) {
-                                    mainViewModel.startGoogleSignIn(activity)
+                        val onboardingVm: OnboardingViewModel = hiltViewModel()
+                        val state by onboardingVm.uiState.collectAsStateWithLifecycle()
+
+                        val onboardingConsentLauncher = rememberLauncherForActivityResult(
+                            ActivityResultContracts.StartIntentSenderForResult()
+                        ) { result ->
+                            if (activity != null) {
+                                onboardingVm.onDriveConsentResult(activity, result.data)
+                            }
+                        }
+
+                        LaunchedEffect(Unit) {
+                            onboardingVm.events.collect { ev ->
+                                when (ev) {
+                                    is OnboardingEvent.NavigateToHome -> {
+                                        navController.navigate(NavRoute.Home) {
+                                            popUpTo(NavRoute.Onboarding) { inclusive = true }
+                                        }
+                                    }
+                                    is OnboardingEvent.RequestDriveConsent -> {
+                                        onboardingConsentLauncher.launch(ev.intentSenderRequest)
+                                    }
+                                    is OnboardingEvent.ShowMessage -> {
+                                        snackbarHostState.showSnackbar(ev.message)
+                                    }
                                 }
                             }
+                        }
+
+                        OnboardingScreen(
+                            uiState = state,
+                            onSelectLanguage = onboardingVm::setLanguage,
+                            onSignInClick = {
+                                if (activity != null) {
+                                    onboardingVm.startGoogleSignIn(activity)
+                                }
+                            },
+                            onSkipClick = onboardingVm::skipOnboarding,
+                            onDoneClick = onboardingVm::completeOnboarding
                         )
                     }
 

@@ -1,5 +1,9 @@
 package com.example.presentation.screens
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -91,6 +95,8 @@ import com.example.presentation.components.ErrorState
 import com.example.presentation.components.SectionCard
 import com.example.presentation.components.formatFileSize
 import com.example.presentation.security.BiometricHelper
+import com.example.presentation.security.PermissionDeniedDialog
+import com.example.presentation.security.PermissionHelper
 import com.example.presentation.viewmodel.SettingsUiState
 import java.util.Locale
 
@@ -149,6 +155,19 @@ fun SettingsScreen(
 
     var showClearCacheConfirmDialog by remember { mutableStateOf(false) }
     var showSignOutDialog by remember { mutableStateOf(false) }
+
+    var showNotificationPermissionDeniedDialog by remember { mutableStateOf(false) }
+    var showBiometricUnavailableDialog by remember { mutableStateOf(false) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            onSetNotifications(true)
+        } else {
+            showNotificationPermissionDeniedDialog = true
+        }
+    }
 
     var showAboutDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
@@ -307,7 +326,21 @@ fun SettingsScreen(
                         trailingContent = {
                             Switch(
                                 checked = uiState.settings.notificationsEnabled,
-                                onCheckedChange = onSetNotifications,
+                                onCheckedChange = { enabled ->
+                                    if (enabled) {
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                            if (PermissionHelper.hasNotificationPermission(context)) {
+                                                onSetNotifications(true)
+                                            } else {
+                                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                            }
+                                        } else {
+                                            onSetNotifications(true)
+                                        }
+                                    } else {
+                                        onSetNotifications(false)
+                                    }
+                                },
                                 modifier = Modifier.testTag("settings_notifications_switch")
                             )
                         }
@@ -360,10 +393,13 @@ fun SettingsScreen(
                         trailingContent = {
                             Switch(
                                 checked = uiState.settings.biometricEnabled && canBiometric,
-                                enabled = canBiometric,
                                 onCheckedChange = { enabled ->
                                     if (enabled) {
-                                        onSetBiometricEnabled(true)
+                                        if (canBiometric) {
+                                            onSetBiometricEnabled(true)
+                                        } else {
+                                            showBiometricUnavailableDialog = true
+                                        }
                                     } else if (onIsDisablingLastMethod(true, false)) {
                                         lastMethodWarningTarget = LastMethodTarget.BIOMETRIC
                                     } else {
@@ -1323,6 +1359,31 @@ fun SettingsScreen(
         HelpFaqDialog(
             language = uiState.settings.language,
             onDismiss = { showHelpDialog = false }
+        )
+    }
+
+    if (showNotificationPermissionDeniedDialog) {
+        PermissionDeniedDialog(
+            title = stringResource(R.string.permission_notifications_title),
+            message = stringResource(R.string.permission_notifications_desc),
+            onConfirm = {
+                showNotificationPermissionDeniedDialog = false
+                PermissionHelper.openAppSettings(context)
+            },
+            onDismiss = { showNotificationPermissionDeniedDialog = false }
+        )
+    }
+
+    if (showBiometricUnavailableDialog) {
+        PermissionDeniedDialog(
+            title = stringResource(R.string.permission_biometric_title),
+            message = stringResource(R.string.permission_biometric_desc),
+            confirmLabel = stringResource(R.string.permission_open_settings),
+            onConfirm = {
+                showBiometricUnavailableDialog = false
+                PermissionHelper.openSecuritySettings(context)
+            },
+            onDismiss = { showBiometricUnavailableDialog = false }
         )
     }
 }

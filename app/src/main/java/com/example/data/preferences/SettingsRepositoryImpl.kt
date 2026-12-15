@@ -48,7 +48,7 @@ class SettingsRepositoryImpl @Inject constructor(
             autoLockTimeout = prefs[KEY_AUTO_LOCK_TIMEOUT]?.let {
                 runCatching { AutoLockTimeout.valueOf(it) }.getOrNull()
             } ?: AutoLockTimeout.IMMEDIATELY,
-            onboardingCompleted = prefs[KEY_ONBOARDING] ?: false,
+            onboardingCompleted = prefs[KEY_ONBOARDING_DONE] ?: prefs[KEY_ONBOARDING] ?: false,
             lastSyncAt = prefs[KEY_LAST_SYNC]
         )
     }
@@ -102,7 +102,10 @@ class SettingsRepositoryImpl @Inject constructor(
     }
 
     override suspend fun setOnboardingCompleted(completed: Boolean) {
-        dataStore.edit { it[KEY_ONBOARDING] = completed }
+        dataStore.edit {
+            it[KEY_ONBOARDING_DONE] = completed
+            it[KEY_ONBOARDING] = completed
+        }
     }
 
     override suspend fun setLastSyncAt(timestamp: Long) {
@@ -123,6 +126,7 @@ class SettingsRepositoryImpl @Inject constructor(
         private val KEY_BIOMETRIC_ENABLED = booleanPreferencesKey("biometric_enabled")
         private val KEY_PIN_ENABLED = booleanPreferencesKey("pin_enabled")
         private val KEY_AUTO_LOCK_TIMEOUT = stringPreferencesKey("auto_lock_timeout")
+        private val KEY_ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         private val KEY_ONBOARDING = booleanPreferencesKey("onboarding_completed")
         private val KEY_LAST_SYNC = longPreferencesKey("last_sync_at")
     }

@@ -240,6 +240,7 @@
     <string name="common_cancel">Cancel</string>
     <string name="common_delete">Delete</string>
     <string name="common_close">Close</string>
+    <string name="common_clear">Clear</string>
     <string name="sync_status_synced">Synced</string>
     <string name="sync_status_pending">Pending</string>
     <string name="sync_status_failed">Failed</string>
@@ -552,4 +553,45 @@
     <string name="activity_log_disconnect">Google Drive disconnected</string>
     <string name="activity_log_token_expired">Sign-in expired</string>
     <string name="activity_log_cache_cleared">Offline cache cleared</string>
+
+    <!-- First-run Onboarding & Permissions -->
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_done">Done</string>
+    <string name="onboarding_language_title">Choose Language</string>
+    <string name="onboarding_drive_explanation">Google Drive is used for backup and sync. Your PDFs, annotations, and bookmarks are backed up to Drive while keeping an offline copy on this phone.</string>
+    <string name="onboarding_signed_in_as">Connected as %1$s</string>
+    <string name="permission_open_settings">Open Settings</string>
+    <string name="permission_notifications_title">Notification Permission</string>
+    <string name="permission_notifications_desc">Sync notifications keep you informed when PDF files finish uploading, syncing, or fail. Please enable notifications in App Settings to use this feature.</string>
+    <string name="permission_biometric_title">Biometric Unlock Required</string>
+    <string name="permission_biometric_desc">Biometric unlock requires fingerprint or face unlock configured on your device. Please set up biometric security in device Settings to enable this.</string>
+
+    <!-- Specific Empty States -->
+    <string name="empty_no_pdfs_title">No PDFs yet</string>
+    <string name="empty_no_pdfs_desc">Import a PDF from your device storage to start reading, annotating, and syncing.</string>
+    <string name="empty_no_pdfs_action">Import your first PDF</string>
+    <string name="empty_favorites_title">No favorites yet</string>
+    <string name="empty_favorites_desc">Star important PDF files to quickly access them in your library and home screen.</string>
+    <string name="empty_recent_title">No recent files</string>
+    <string name="empty_recent_desc">PDF files you open will appear here for easy access.</string>
+    <string name="empty_browse_library">Browse Library</string>
+    <string name="empty_trash_title">Trash is empty</string>
+    <string name="empty_trash_desc">Deleted files will appear here before being permanently removed after 30 days.</string>
+    <string name="empty_trash_action">Back to Library</string>
+    <string name="empty_notes_title">No notes yet</string>
+    <string name="empty_notes_desc">Add notes while reading PDFs to view and search them here.</string>
+    <string name="empty_notes_action">Back to Library</string>
+    <string name="empty_highlights_title">No highlights yet</string>
+    <string name="empty_highlights_desc">Highlight important text passages in your PDFs to see them here.</string>
+    <string name="empty_bookmarks_title">No bookmarks yet</string>
+    <string name="empty_bookmarks_desc">Bookmark pages to easily jump back to where you left off.</string>
+    <string name="empty_folder_title">This folder is empty</string>
+    <string name="empty_folder_desc">Organize your PDFs by moving or importing files into this folder.</string>
+    <string name="library_import_to_folder">Import PDF</string>
+    <string name="empty_secure_folder_desc">Files in Secure Folder are encrypted with AES-256 on this phone and are never uploaded to the cloud or accessible to other apps.</string>
+    <string name="empty_search_title">No results found</string>
+    <string name="empty_search_desc">Try searching with a different keyword or file name.</string>
+
+    <!-- Specific Error States -->
+    <string name="import_failed_corrupted_message">Import failed: the selected file is corrupted or unsupported.</string>
 </resources>

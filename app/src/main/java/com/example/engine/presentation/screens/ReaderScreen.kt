@@ -99,6 +99,7 @@ import com.example.domain.model.AnnotationType
 import com.example.domain.model.NormalizedRect
 import com.example.domain.model.PdfAnnotation
 import com.example.presentation.components.AppHeader
+import com.example.presentation.components.ErrorState
 import com.example.presentation.components.SectionCard
 import com.example.presentation.security.SecureScreenEffect
 import com.example.presentation.viewmodel.ReaderTool
@@ -328,32 +329,19 @@ fun ReaderScreen(
                     CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                 }
                 uiState.offlineUnavailableError -> {
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.WifiOff,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(48.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.reader_offline_unavailable),
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                    }
+                    ErrorState(
+                        message = stringResource(R.string.reader_offline_unavailable),
+                        retryLabel = stringResource(R.string.common_close),
+                        modifier = Modifier.align(Alignment.Center),
+                        onRetryClick = onBack
+                    )
                 }
                 uiState.errorMessage != null -> {
-                    Text(
-                        text = uiState.errorMessage,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(24.dp)
+                    ErrorState(
+                        message = uiState.errorMessage,
+                        retryLabel = stringResource(R.string.common_close),
+                        modifier = Modifier.align(Alignment.Center),
+                        onRetryClick = onBack
                     )
                 }
                 else -> {

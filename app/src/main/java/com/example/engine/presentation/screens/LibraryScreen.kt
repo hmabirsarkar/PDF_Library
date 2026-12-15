@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
@@ -348,11 +350,48 @@ fun LibraryScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
-                    EmptyState(
-                        icon = Icons.Filled.PictureAsPdf,
-                        title = stringResource(R.string.empty_state_default_title),
-                        message = stringResource(R.string.library_empty)
-                    )
+                    val isFolder = uiState.currentFolderId != null
+                    val isFavs = uiState.showFavoritesOnly
+                    val isSearch = uiState.searchQuery.isNotBlank()
+
+                    when {
+                        isSearch -> {
+                            EmptyState(
+                                icon = Icons.Filled.Search,
+                                title = stringResource(R.string.empty_search_title),
+                                message = stringResource(R.string.empty_search_desc),
+                                actionLabel = stringResource(R.string.common_clear),
+                                onActionClick = { onSearchQueryChange("") }
+                            )
+                        }
+                        isFavs -> {
+                            EmptyState(
+                                icon = Icons.Filled.StarBorder,
+                                title = stringResource(R.string.empty_favorites_title),
+                                message = stringResource(R.string.empty_favorites_desc),
+                                actionLabel = stringResource(R.string.empty_browse_library),
+                                onActionClick = onToggleFavoritesFilter
+                            )
+                        }
+                        isFolder -> {
+                            EmptyState(
+                                icon = Icons.Filled.FolderOpen,
+                                title = stringResource(R.string.empty_folder_title),
+                                message = stringResource(R.string.empty_folder_desc),
+                                actionLabel = stringResource(R.string.library_import_to_folder),
+                                onActionClick = onQuickImportClick
+                            )
+                        }
+                        else -> {
+                            EmptyState(
+                                icon = Icons.Filled.PictureAsPdf,
+                                title = stringResource(R.string.empty_no_pdfs_title),
+                                message = stringResource(R.string.empty_no_pdfs_desc),
+                                actionLabel = stringResource(R.string.empty_no_pdfs_action),
+                                onActionClick = onQuickImportClick
+                            )
+                        }
+                    }
                 }
             } else if (uiState.isGridView) {
                 LazyVerticalGrid(
