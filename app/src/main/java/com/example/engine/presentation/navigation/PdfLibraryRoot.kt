@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -229,6 +230,7 @@ fun PdfLibraryRoot(
                     val useNavRail = maxWidth >= 600.dp
 
                     Scaffold(
+                        contentWindowInsets = WindowInsets(0, 0, 0, 0),
                         snackbarHost = { SnackbarHost(snackbarHostState) },
                         bottomBar = {
                             if (showBottomChrome && !useNavRail) {
@@ -242,7 +244,7 @@ fun PdfLibraryRoot(
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(innerPadding)
+                                .padding(bottom = innerPadding.calculateBottomPadding())
                         ) {
                             if (showBottomChrome && useNavRail) {
                                 NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {

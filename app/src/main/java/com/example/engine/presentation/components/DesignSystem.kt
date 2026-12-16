@@ -54,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.presentation.navigation.NavRoute
 
@@ -88,8 +89,9 @@ fun AppHeader(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 64.dp)
-                    .padding(horizontal = 8.dp),
+                    .height(56.dp)
+                    .padding(horizontal = 6.dp)
+                    .testTag("app_header_content_row"),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Navigation slot: exactly 48 dp wide on every screen
@@ -113,18 +115,30 @@ fun AppHeader(
                     }
                 }
 
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
 
                 // Title & optional Subtitle
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(vertical = 4.dp),
+                        .padding(vertical = 0.dp),
                     verticalArrangement = Arrangement.Center
                 ) {
                     Text(
                         text = title,
-                        style = if (subtitle != null) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                        style = if (subtitle != null) {
+                            MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp,
+                                letterSpacing = (-0.2).sp
+                            )
+                        } else {
+                            MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 21.sp,
+                                letterSpacing = (-0.25).sp
+                            )
+                        },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -133,7 +147,10 @@ fun AppHeader(
                     if (subtitle != null) {
                         Text(
                             text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 12.sp
+                            ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -146,7 +163,7 @@ fun AppHeader(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.End,
-                    modifier = Modifier.padding(start = 8.dp),
+                    modifier = Modifier.padding(end = 4.dp),
                     content = actions
                 )
             }
